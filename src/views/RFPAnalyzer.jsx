@@ -453,81 +453,58 @@ export default function RFPAnalyzer() {
           </div>
         </header>
 
-        {/* Dashboard de métricas */}
-        {dashboardStats && (
-          <div className="rfp-metrics">
-            <div className="rfp-metric-card">
-              <div className="metric-value">{dashboardStats.stats.total}</div>
-              <div className="metric-label">Total RFPs</div>
-            </div>
-            <div className="rfp-metric-card viability-alta">
-              <div className="metric-value">{dashboardStats.stats.alta}</div>
-              <div className="metric-label">Viabilidad Alta</div>
-            </div>
-            <div className="rfp-metric-card viability-media">
-              <div className="metric-value">{dashboardStats.stats.media}</div>
-              <div className="metric-label">Viabilidad Media</div>
-            </div>
-            <div className="rfp-metric-card viability-baja">
-              <div className="metric-value">{dashboardStats.stats.baja}</div>
-              <div className="metric-label">Viabilidad Baja</div>
-            </div>
-          </div>
-        )}
-
         <div className="rfp-main-layout">
           {/* Panel izquierdo: Nueva RFP */}
           <section className="rfp-upload-panel">
-            <Card title="Nueva RFP" bordered={false}>
-              <div className="rfp-upload-form">
-                <label className="rfp-field">
-                  <span className="rfp-label">Nombre de la RFP</span>
-                  <Input
-                    placeholder="ej: VWFS - Test análisis"
-                    value={rfpName}
-                    onChange={e => setRfpName(e.target.value)}
-                    size="large"
-                    disabled={analyzing}
-                  />
-                </label>
-
-                <div className="rfp-field">
-                  <span className="rfp-label">Pliego y documentos</span>
-                  <Dragger {...uploadProps} disabled={analyzing}>
-                    <p className="ant-upload-drag-icon">
-                      <InboxOutlined />
-                    </p>
-                    <p className="ant-upload-text">Click o arrastra archivos aquí</p>
-                    <p className="ant-upload-hint">
-                      Soporta PDF y DOCX (máx 25MB por archivo)
-                    </p>
-                  </Dragger>
-                </div>
-
-                {analyzing && (
-                  <div className="rfp-analysis-progress">
-                    <div className="progress-row">
-                      <span>Analizando con IA...</span>
-                      <span className="cell-muted">{Math.round(analysisProgress)} %</span>
-                    </div>
-                    <Progress
-                      percent={analysisProgress}
-                      showInfo={false}
-                      strokeColor="#1890ff"
-                    />
-                  </div>
-                )}
-
+            <Card
+              title="Nueva RFP"
+              bordered={false}
+              extra={
                 <Button
                   type="primary"
-                  size="large"
-                  block
                   icon={analyzing ? <LoadingOutlined /> : <FileTextOutlined />}
                   onClick={handleAnalyze}
                   disabled={analyzing || !rfpName.trim() || fileList.length === 0}
                 >
                   {analyzing ? 'Analizando...' : 'Analizar RFP'}
                 </Button>
+              }
+            >
+              <div className="rfp-upload-form-compact">
+                <Input
+                  placeholder="Nombre de la RFP (ej: VWFS - Test análisis)"
+                  value={rfpName}
+                  onChange={e => setRfpName(e.target.value)}
+                  disabled={analyzing}
+                  style={{ marginBottom: 12 }}
+                />
+
+                <Dragger {...uploadProps} disabled={analyzing} style={{ marginBottom: analyzing ? 12 : 0 }}>
+                  <p className="ant-upload-drag-icon" style={{ margin: '8px 0' }}>
+                    <InboxOutlined style={{ fontSize: 32 }} />
+                  </p>
+                  <p className="ant-upload-text" style={{ margin: '4px 0', fontSize: 14 }}>
+                    Click o arrastra archivos aquí
+                  </p>
+                  <p className="ant-upload-hint" style={{ margin: 0, fontSize: 12 }}>
+                    Soporta PDF y DOCX (máx 25MB)
+                  </p>
+                </Dragger>
+
+                {analyzing && (
+                  <div style={{ marginTop: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 12 }}>
+                      <span>Analizando con IA...</span>
+                      <span style={{ color: '#888' }}>{Math.round(analysisProgress)}%</span>
+                    </div>
+                    <Progress
+                      percent={analysisProgress}
+                      showInfo={false}
+                      strokeColor="#1890ff"
+                      size="small"
+                    />
+                  </div>
+                )}
               </div>
             </Card>
 
@@ -600,22 +577,23 @@ export default function RFPAnalyzer() {
               ) : filteredRfps.length === 0 ? (
                 <Empty description="No hay RFPs que mostrar" />
               ) : (
-                <div className="rfp-list">
+                <div className="rfp-list-compact">
                   {filteredRfps.map(rfp => {
                     const urgency = getDeadlineUrgency(rfp.deadline)
                     return (
                       <div
                         key={rfp.id}
-                        className="rfp-list-item"
+                        className="rfp-list-item-compact"
                         onClick={() => loadRfpDetail(rfp.id)}
                       >
-                        <div className="rfp-list-icon">
-                          <FileTextOutlined style={{ fontSize: 24, color: '#1890ff' }} />
-                        </div>
-                        <div className="rfp-list-info">
-                          <div className="rfp-list-name">{rfp.name}</div>
+                        {/* Icono */}
+                        <FileTextOutlined style={{ fontSize: 20, color: '#1890ff', flexShrink: 0 }} />
 
-                          {/* Barra de progreso mientras se analiza */}
+                        {/* Nombre + Progress */}
+                        <div style={{ flex: 1, minWidth: 0, marginLeft: 12 }}>
+                          <div style={{ fontWeight: 500, marginBottom: rfp.status === 'nueva' ? 4 : 0 }}>
+                            {rfp.name}
+                          </div>
                           {rfp.status === 'nueva' && (
                             <Progress
                               percent={100}
@@ -623,31 +601,24 @@ export default function RFPAnalyzer() {
                               strokeColor={{ from: '#108ee9', to: '#87d068' }}
                               size="small"
                               showInfo={false}
-                              style={{ marginBottom: 8 }}
                             />
                           )}
+                        </div>
 
-                          <div className="rfp-list-meta">
-                            <Tag
-                              color={VIABILITY_CONFIG[rfp.viability]?.color}
-                              style={{ borderRadius: 4 }}
-                            >
-                              {VIABILITY_CONFIG[rfp.viability]?.icon} {VIABILITY_CONFIG[rfp.viability]?.label}
-                            </Tag>
-                            <Tag color={STATUS_CONFIG[rfp.status]?.color}>
-                              {STATUS_CONFIG[rfp.status]?.icon} {STATUS_CONFIG[rfp.status]?.label}
-                            </Tag>
-                            {urgency && (
-                              <Tag color={urgency.color} icon={urgency.icon}>
-                                {urgency.text}
-                              </Tag>
-                            )}
-                            {rfp.deadline && !urgency && (
-                              <span className="cell-muted">
-                                <ClockCircleOutlined /> {new Date(rfp.deadline).toLocaleDateString('es-ES')}
-                              </span>
-                            )}
-                          </div>
+                        {/* Tags a la derecha */}
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0, marginLeft: 12 }}>
+                          <Tag
+                            color={VIABILITY_CONFIG[rfp.viability]?.color}
+                            style={{ margin: 0, fontSize: 12 }}
+                          >
+                            {VIABILITY_CONFIG[rfp.viability]?.label}
+                          </Tag>
+                          <Tag
+                            color={STATUS_CONFIG[rfp.status]?.color}
+                            style={{ margin: 0, fontSize: 12 }}
+                          >
+                            {STATUS_CONFIG[rfp.status]?.label}
+                          </Tag>
                         </div>
                       </div>
                     )
