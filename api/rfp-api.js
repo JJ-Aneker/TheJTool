@@ -658,6 +658,53 @@ router.get('/rfp-dashboard', async (req, res) => {
   }
 })
 
+// DELETE /api/analyze-rfp/:id - Eliminar RFP
+router.delete('/analyze-rfp/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const authHeader = req.headers.authorization
+
+    if (!authHeader) {
+      return res.status(401).json({ error: 'No autorizado' })
+    }
+
+    const token = authHeader.replace('Bearer ', '')
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token)
+
+    if (userError || !user) {
+      return res.status(401).json({ error: 'Token inválido' })
+    }
+
+    // Verify ownership
+    const { data: rfp, error: rfpError } = await supabase
+      .from('rfp_analyses')
+      .select('user_id')
+      .eq('id', id)
+      .single()
+
+    if (rfpError || !rfp) {
+      return res.status(404).json({ error: 'RFP no encontrada' })
+    }
+
+    if (rfp.user_id !== user.id) {
+      return res.status(403).json({ error: 'No tienes permiso para eliminar esta RFP' })
+    }
+
+    // Delete RFP (cascade will delete related data)
+    const { error: deleteError } = await supabase
+      .from('rfp_analyses')
+      .delete()
+      .eq('id', id)
+
+    if (deleteError) throw deleteError
+
+    res.json({ success: true })
+  } catch (error) {
+    console.error('Error deleting RFP:', error)
+    res.status(500).json({ error: error.message })
+  }
+})
+
 // PATCH /api/rfp-status/:id
 router.patch('/rfp-status/:id', async (req, res) => {
   try {

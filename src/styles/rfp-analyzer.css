@@ -406,3 +406,36 @@
 .rfp-upload-form-compact .ant-upload-drag-icon {
   margin-bottom: 4px;
 }
+
+/* ========== Lista Tipo Tabla (estilo Generador de Informes) ========== */
+.rfp-table-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--border-default);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rfp-table-row {
+  display: flex;
+  align-items: center;
+  padding: 14px 20px;
+  background: var(--bg-card);
+  transition: background 150ms ease;
+}
+
+.rfp-table-row:hover {
+  background: var(--bg-hover);
+}
+
+.rfp-table-row:first-child {
+  border-top-left-radius: 7px;
+  border-top-right-radius: 7px;
+}
+
+.rfp-table-row:last-child {
+  border-bottom-left-radius: 7px;
+  border-bottom-right-radius: 7px;
+}

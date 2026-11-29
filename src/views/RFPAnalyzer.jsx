@@ -1,13 +1,13 @@
 // src/views/RFPAnalyzer.jsx
 // Análisis automático de RFPs con IA para decisión go/no-go
 import { useState, useEffect } from 'react'
-import { Upload, Card, Tag, Button, Timeline, Select, Input, Table, Spin, Dropdown, message as antdMessage, Empty, Progress, Tabs } from 'antd'
+import { Upload, Card, Tag, Button, Timeline, Select, Input, Table, Spin, Dropdown, message as antdMessage, Empty, Progress, Tabs, Modal } from 'antd'
 import {
   InboxOutlined, FileTextOutlined, DownloadOutlined, CheckCircleOutlined,
   ClockCircleOutlined, ExclamationCircleOutlined, FilterOutlined,
   SearchOutlined, PlusOutlined, ArrowLeftOutlined, FileWordOutlined,
   FilePdfOutlined, LoadingOutlined, DeleteOutlined, TrophyOutlined,
-  BellOutlined
+  BellOutlined, MoreOutlined
 } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
@@ -44,6 +44,7 @@ export default function RFPAnalyzer() {
   const [fileList, setFileList] = useState([])
   const [rfpName, setRfpName] = useState('')
   const [filters, setFilters] = useState({ viability: null, status: null, search: '' })
+  const [showNewRfpModal, setShowNewRfpModal] = useState(false)
 
   useEffect(() => {
     loadRfps()
@@ -148,6 +149,7 @@ export default function RFPAnalyzer() {
       message.success('RFP creada. Analizando en segundo plano...')
       setFileList([])
       setRfpName('')
+      setShowNewRfpModal(false) // Cerrar modal
       await loadRfps()
 
       // Poll for analysis completion
@@ -451,183 +453,210 @@ export default function RFPAnalyzer() {
             <h1>RFP Analyzer</h1>
             <p>Análisis automático de RFPs con IA para decisión go/no-go</p>
           </div>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setShowNewRfpModal(true)}
+          >
+            Nueva RFP
+          </Button>
         </header>
 
-        <div className="rfp-main-layout">
-          {/* Panel izquierdo: Nueva RFP */}
-          <section className="rfp-upload-panel">
-            <Card
-              title="Nueva RFP"
-              bordered={false}
-              extra={
-                <Button
-                  type="primary"
-                  icon={analyzing ? <LoadingOutlined /> : <FileTextOutlined />}
-                  onClick={handleAnalyze}
-                  disabled={analyzing || !rfpName.trim() || fileList.length === 0}
-                >
-                  {analyzing ? 'Analizando...' : 'Analizar RFP'}
-                </Button>
-              }
+        {/* Filtros */}
+        <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+          <Search
+            placeholder="Buscar..."
+            allowClear
+            onChange={e => setFilters({ ...filters, search: e.target.value })}
+            style={{ width: 300 }}
+          />
+          <Select
+            placeholder="Viabilidad"
+            allowClear
+            style={{ width: 140 }}
+            onChange={value => setFilters({ ...filters, viability: value })}
+          >
+            <Select.Option value="alta">Alta</Select.Option>
+            <Select.Option value="media">Media</Select.Option>
+            <Select.Option value="baja">Baja</Select.Option>
+          </Select>
+          <Select
+            placeholder="Estado"
+            allowClear
+            style={{ width: 140 }}
+            onChange={value => setFilters({ ...filters, status: value })}
+          >
+            <Select.Option value="nueva">Nueva</Select.Option>
+            <Select.Option value="analizada">Analizada</Select.Option>
+            <Select.Option value="revisada">Revisada</Select.Option>
+            <Select.Option value="en_decision">En decisión</Select.Option>
+            <Select.Option value="archivada">Archivada</Select.Option>
+          </Select>
+        </div>
+
+        {/* Lista tipo tabla */}
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '60px' }}>
+            <Spin size="large" />
+          </div>
+        ) : filteredRfps.length === 0 ? (
+          <Empty
+            description="No hay RFPs que mostrar"
+            style={{ padding: '60px' }}
+          >
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => setShowNewRfpModal(true)}
             >
-              <div className="rfp-upload-form-compact">
-                <Input
-                  placeholder="Nombre de la RFP (ej: VWFS - Test análisis)"
-                  value={rfpName}
-                  onChange={e => setRfpName(e.target.value)}
-                  disabled={analyzing}
-                  style={{ marginBottom: 12 }}
-                />
+              Crear primera RFP
+            </Button>
+          </Empty>
+        ) : (
+          <div className="rfp-table-list">
+            {filteredRfps.map(rfp => (
+              <div key={rfp.id} className="rfp-table-row">
+                {/* Icono */}
+                <FileTextOutlined style={{ fontSize: 18, color: '#1890ff', marginRight: 16 }} />
 
-                <Dragger {...uploadProps} disabled={analyzing} style={{ marginBottom: analyzing ? 12 : 0 }}>
-                  <p className="ant-upload-drag-icon" style={{ margin: '8px 0' }}>
-                    <InboxOutlined style={{ fontSize: 32 }} />
-                  </p>
-                  <p className="ant-upload-text" style={{ margin: '4px 0', fontSize: 14 }}>
-                    Click o arrastra archivos aquí
-                  </p>
-                  <p className="ant-upload-hint" style={{ margin: 0, fontSize: 12 }}>
-                    Soporta PDF y DOCX (máx 25MB)
-                  </p>
-                </Dragger>
+                {/* Nombre */}
+                <div style={{ flex: '0 0 300px', fontWeight: 500, cursor: 'pointer' }} onClick={() => loadRfpDetail(rfp.id)}>
+                  {rfp.name}
+                </div>
 
-                {analyzing && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 12 }}>
-                      <span>Analizando con IA...</span>
-                      <span style={{ color: '#888' }}>{Math.round(analysisProgress)}%</span>
-                    </div>
+                {/* Mini resumen / Viabilidad reason */}
+                <div style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)', marginRight: 16 }}>
+                  {rfp.viability_reason || 'Sin análisis detallado'}
+                </div>
+
+                {/* Progress inline si está procesando */}
+                {rfp.status === 'nueva' && (
+                  <div style={{ flex: '0 0 150px', marginRight: 16 }}>
                     <Progress
-                      percent={analysisProgress}
-                      showInfo={false}
-                      strokeColor="#1890ff"
+                      percent={100}
+                      status="active"
+                      strokeColor={{ from: '#108ee9', to: '#87d068' }}
                       size="small"
+                      showInfo={false}
                     />
                   </div>
                 )}
-              </div>
-            </Card>
 
-            {/* Próximas deadlines */}
-            {dashboardStats?.upcoming_deadlines?.length > 0 && (
-              <Card title="Próximas Deadlines" className="rfp-deadlines-card" bordered={false}>
-                <Timeline
-                  items={dashboardStats.upcoming_deadlines.map(rfp => ({
-                    color: new Date(rfp.deadline) < new Date() ? 'red' : 'blue',
-                    children: (
-                      <div>
-                        <div className="timeline-title">{rfp.name}</div>
-                        <div className="timeline-date">
-                          {new Date(rfp.deadline).toLocaleDateString('es-ES', {
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric'
-                          })}
-                        </div>
-                      </div>
-                    )
-                  }))}
+                {/* Tags */}
+                <Tag color={VIABILITY_CONFIG[rfp.viability]?.color} style={{ margin: 0, fontSize: 11 }}>
+                  {VIABILITY_CONFIG[rfp.viability]?.label}
+                </Tag>
+                <Tag color={STATUS_CONFIG[rfp.status]?.color} style={{ margin: '0 8px', fontSize: 11 }}>
+                  {STATUS_CONFIG[rfp.status]?.label}
+                </Tag>
+
+                {/* Fecha */}
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginRight: 16 }}>
+                  {new Date(rfp.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
+                </div>
+
+                {/* Botón Abrir */}
+                <Button
+                  size="small"
+                  onClick={() => loadRfpDetail(rfp.id)}
+                  style={{ marginRight: 8 }}
+                >
+                  Abrir
+                </Button>
+
+                {/* Botón Eliminar */}
+                <Button
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    Modal.confirm({
+                      title: '¿Eliminar esta RFP?',
+                      content: `Se eliminará "${rfp.name}" y todos sus datos.`,
+                      okText: 'Eliminar',
+                      okType: 'danger',
+                      cancelText: 'Cancelar',
+                      onOk: async () => {
+                        try {
+                          const { data: { session } } = await supabase.auth.getSession()
+                          await axios.delete(`/api/analyze-rfp/${rfp.id}`, {
+                            headers: { Authorization: `Bearer ${session.access_token}` }
+                          })
+                          message.success('RFP eliminada')
+                          loadRfps()
+                        } catch (error) {
+                          message.error('Error al eliminar')
+                        }
+                      }
+                    })
+                  }}
                 />
-              </Card>
-            )}
-          </section>
+              </div>
+            ))}
+          </div>
+        )}
 
-          {/* Panel derecho: Lista de RFPs */}
-          <section className="rfp-list-panel">
-            <Card
-              title="RFPs Analizadas"
-              extra={
-                <div className="rfp-filters">
-                  <Search
-                    placeholder="Buscar..."
-                    allowClear
-                    onChange={e => setFilters({ ...filters, search: e.target.value })}
-                    style={{ width: 200 }}
-                  />
-                  <Select
-                    placeholder="Viabilidad"
-                    allowClear
-                    style={{ width: 120 }}
-                    onChange={value => setFilters({ ...filters, viability: value })}
-                  >
-                    <Select.Option value="alta">Alta</Select.Option>
-                    <Select.Option value="media">Media</Select.Option>
-                    <Select.Option value="baja">Baja</Select.Option>
-                  </Select>
-                  <Select
-                    placeholder="Estado"
-                    allowClear
-                    style={{ width: 140 }}
-                    onChange={value => setFilters({ ...filters, status: value })}
-                  >
-                    <Select.Option value="nueva">Nueva</Select.Option>
-                    <Select.Option value="analizada">Analizada</Select.Option>
-                    <Select.Option value="revisada">Revisada</Select.Option>
-                    <Select.Option value="en_decision">En decisión</Select.Option>
-                    <Select.Option value="archivada">Archivada</Select.Option>
-                  </Select>
-                </div>
-              }
-              bordered={false}
+        {/* Modal Nueva RFP */}
+        <Modal
+          title="Nueva RFP"
+          open={showNewRfpModal}
+          onCancel={() => {
+            setShowNewRfpModal(false)
+            setRfpName('')
+            setFileList([])
+          }}
+          footer={[
+            <Button key="cancel" onClick={() => setShowNewRfpModal(false)}>
+              Cancelar
+            </Button>,
+            <Button
+              key="submit"
+              type="primary"
+              loading={analyzing}
+              onClick={handleAnalyze}
+              disabled={!rfpName.trim() || fileList.length === 0}
             >
-              {loading ? (
-                <div style={{ textAlign: 'center', padding: '40px' }}>
-                  <Spin />
-                </div>
-              ) : filteredRfps.length === 0 ? (
-                <Empty description="No hay RFPs que mostrar" />
-              ) : (
-                <div className="rfp-list-compact">
-                  {filteredRfps.map(rfp => {
-                    const urgency = getDeadlineUrgency(rfp.deadline)
-                    return (
-                      <div
-                        key={rfp.id}
-                        className="rfp-list-item-compact"
-                        onClick={() => loadRfpDetail(rfp.id)}
-                      >
-                        {/* Icono */}
-                        <FileTextOutlined style={{ fontSize: 20, color: '#1890ff', flexShrink: 0 }} />
+              Analizar RFP
+            </Button>
+          ]}
+          width={600}
+        >
+          <div style={{ padding: '12px 0' }}>
+            <Input
+              placeholder="Nombre de la RFP (ej: VWFS - Test análisis)"
+              value={rfpName}
+              onChange={e => setRfpName(e.target.value)}
+              disabled={analyzing}
+              style={{ marginBottom: 16 }}
+              size="large"
+            />
 
-                        {/* Nombre + Progress */}
-                        <div style={{ flex: 1, minWidth: 0, marginLeft: 12 }}>
-                          <div style={{ fontWeight: 500, marginBottom: rfp.status === 'nueva' ? 4 : 0 }}>
-                            {rfp.name}
-                          </div>
-                          {rfp.status === 'nueva' && (
-                            <Progress
-                              percent={100}
-                              status="active"
-                              strokeColor={{ from: '#108ee9', to: '#87d068' }}
-                              size="small"
-                              showInfo={false}
-                            />
-                          )}
-                        </div>
+            <Dragger {...uploadProps} disabled={analyzing}>
+              <p className="ant-upload-drag-icon">
+                <InboxOutlined style={{ fontSize: 48 }} />
+              </p>
+              <p className="ant-upload-text">Click o arrastra archivos aquí</p>
+              <p className="ant-upload-hint">
+                Soporta PDF y DOCX (máx 25MB por archivo)
+              </p>
+            </Dragger>
 
-                        {/* Tags a la derecha */}
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0, marginLeft: 12 }}>
-                          <Tag
-                            color={VIABILITY_CONFIG[rfp.viability]?.color}
-                            style={{ margin: 0, fontSize: 12 }}
-                          >
-                            {VIABILITY_CONFIG[rfp.viability]?.label}
-                          </Tag>
-                          <Tag
-                            color={STATUS_CONFIG[rfp.status]?.color}
-                            style={{ margin: 0, fontSize: 12 }}
-                          >
-                            {STATUS_CONFIG[rfp.status]?.label}
-                          </Tag>
-                        </div>
-                      </div>
-                    )
-                  })}
+            {analyzing && (
+              <div style={{ marginTop: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span>Analizando con IA...</span>
+                  <span style={{ color: '#888' }}>{Math.round(analysisProgress)}%</span>
                 </div>
-              )}
-            </Card>
-          </section>
-        </div>
+                <Progress
+                  percent={analysisProgress}
+                  showInfo={false}
+                  strokeColor="#1890ff"
+                />
+              </div>
+            )}
+          </div>
+        </Modal>
       </div>
     )
   }
