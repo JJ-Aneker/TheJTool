@@ -57,6 +57,7 @@ export default function RFPAnalyzer() {
 
       if (!session) {
         message.error('No estás autenticado')
+        setLoading(false)
         return
       }
 
@@ -65,14 +66,20 @@ export default function RFPAnalyzer() {
         {
           headers: {
             Authorization: `Bearer ${session.access_token}`
-          }
+          },
+          timeout: 15000 // 15 segundos timeout
         }
       )
 
-      setRfps(response.data)
+      setRfps(response.data || [])
     } catch (error) {
       console.error('Error loading RFPs:', error)
-      message.error('Error al cargar las RFPs')
+      if (error.code === 'ECONNABORTED') {
+        message.error('Timeout: La carga de RFPs está tardando demasiado')
+      } else {
+        message.error('Error al cargar las RFPs: ' + (error.response?.data?.error || error.message))
+      }
+      setRfps([]) // Set empty array on error
     } finally {
       setLoading(false)
     }
@@ -81,13 +88,27 @@ export default function RFPAnalyzer() {
   const loadDashboard = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession()
+
+      if (!session) {
+        console.warn('No session for dashboard')
+        return
+      }
+
       const response = await axios.get(
         '/api/rfp-dashboard',
-        { headers: { Authorization: `Bearer ${session.access_token}` } }
+        {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          timeout: 15000 // 15 segundos timeout
+        }
       )
       setDashboardStats(response.data)
     } catch (error) {
       console.error('Error loading dashboard:', error)
+      // Don't show error message - dashboard is optional
+      setDashboardStats({
+        stats: {},
+        upcomingDeadlines: []
+      })
     }
   }
 
