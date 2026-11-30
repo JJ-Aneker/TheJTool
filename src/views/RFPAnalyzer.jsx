@@ -513,88 +513,99 @@ export default function RFPAnalyzer() {
             </Button>
           </Empty>
         ) : (
-          <div className="rfp-table-list">
+          <ul className="row-list" aria-label="RFPs Analizadas">
             {filteredRfps.map(rfp => (
-              <div key={rfp.id} className="rfp-table-row">
-                {/* Icono */}
-                <FileTextOutlined style={{ fontSize: 18, color: '#1890ff', marginRight: 16 }} />
+              <li key={rfp.id} className="row-list-item">
+                <span className="home-action-icon" aria-hidden="true">
+                  <FileTextOutlined />
+                </span>
 
-                {/* Nombre */}
-                <div style={{ flex: '0 0 300px', fontWeight: 500, cursor: 'pointer' }} onClick={() => loadRfpDetail(rfp.id)}>
-                  {rfp.name}
-                </div>
+                <div className="cell-stack" style={{ flex: 1, minWidth: 0 }}>
+                  <span className="cell-title">{rfp.name}</span>
+                  <span className="cell-sub">
+                    <Tag
+                      color={VIABILITY_CONFIG[rfp.viability]?.color}
+                      style={{ marginRight: 8, fontSize: 11 }}
+                    >
+                      {VIABILITY_CONFIG[rfp.viability]?.label}
+                    </Tag>
+                    {rfp.viability_reason ?
+                      (rfp.viability_reason.length > 100 ? rfp.viability_reason.substring(0, 100) + '...' : rfp.viability_reason)
+                      : 'Sin análisis detallado'
+                    }
+                  </span>
 
-                {/* Mini resumen / Viabilidad reason */}
-                <div style={{ flex: 1, fontSize: 13, color: 'var(--text-secondary)', marginRight: 16 }}>
-                  {rfp.viability_reason || 'Sin análisis detallado'}
-                </div>
-
-                {/* Progress inline si está procesando */}
-                {rfp.status === 'nueva' && (
-                  <div style={{ flex: '0 0 150px', marginRight: 16 }}>
+                  {/* Progress inline si está procesando */}
+                  {rfp.status === 'nueva' && (
                     <Progress
                       percent={100}
                       status="active"
                       strokeColor={{ from: '#108ee9', to: '#87d068' }}
                       size="small"
                       showInfo={false}
+                      style={{ marginTop: 4 }}
                     />
-                  </div>
-                )}
-
-                {/* Tags */}
-                <Tag color={VIABILITY_CONFIG[rfp.viability]?.color} style={{ margin: 0, fontSize: 11 }}>
-                  {VIABILITY_CONFIG[rfp.viability]?.label}
-                </Tag>
-                <Tag color={STATUS_CONFIG[rfp.status]?.color} style={{ margin: '0 8px', fontSize: 11 }}>
-                  {STATUS_CONFIG[rfp.status]?.label}
-                </Tag>
-
-                {/* Fecha */}
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginRight: 16 }}>
-                  {new Date(rfp.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  )}
                 </div>
 
-                {/* Botón Abrir */}
-                <Button
-                  size="small"
-                  onClick={() => loadRfpDetail(rfp.id)}
-                  style={{ marginRight: 8 }}
-                >
-                  Abrir
-                </Button>
+                <span className="cell-muted row-list-meta">
+                  {new Date(rfp.created_at).toLocaleDateString('es-ES', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                  })}
+                </span>
 
-                {/* Botón Eliminar */}
-                <Button
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    Modal.confirm({
-                      title: '¿Eliminar esta RFP?',
-                      content: `Se eliminará "${rfp.name}" y todos sus datos.`,
-                      okText: 'Eliminar',
-                      okType: 'danger',
-                      cancelText: 'Cancelar',
-                      onOk: async () => {
-                        try {
-                          const { data: { session } } = await supabase.auth.getSession()
-                          await axios.delete(`/api/analyze-rfp/${rfp.id}`, {
-                            headers: { Authorization: `Bearer ${session.access_token}` }
+                <button className="btn-default" onClick={() => loadRfpDetail(rfp.id)}>
+                  <DownloadOutlined /> Abrir
+                </button>
+
+                <Dropdown
+                  trigger={['click']}
+                  placement="bottomRight"
+                  menu={{
+                    items: [
+                      {
+                        key: 'delete',
+                        icon: <DeleteOutlined />,
+                        label: 'Eliminar',
+                        danger: true,
+                        onClick: () => {
+                          Modal.confirm({
+                            title: `¿Eliminar «${rfp.name}»?`,
+                            content: 'Se eliminarán todos los datos asociados. Esta acción no se puede deshacer.',
+                            okText: 'Eliminar',
+                            okButtonProps: { danger: true },
+                            cancelText: 'Cancelar',
+                            onOk: async () => {
+                              try {
+                                const { data: { session } } = await supabase.auth.getSession()
+                                await axios.delete(`/api/analyze-rfp/${rfp.id}`, {
+                                  headers: { Authorization: `Bearer ${session.access_token}` }
+                                })
+                                message.success('RFP eliminada')
+                                loadRfps()
+                              } catch (error) {
+                                console.error('Error deleting RFP:', error)
+                                message.error('Error al eliminar: ' + (error.response?.data?.error || error.message))
+                              }
+                            }
                           })
-                          message.success('RFP eliminada')
-                          loadRfps()
-                        } catch (error) {
-                          message.error('Error al eliminar')
                         }
                       }
-                    })
+                    ]
                   }}
-                />
-              </div>
+                >
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<MoreOutlined />}
+                    aria-label={`Acciones: ${rfp.name}`}
+                  />
+                </Dropdown>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
 
         {/* Modal Nueva RFP */}
