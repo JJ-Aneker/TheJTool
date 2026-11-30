@@ -129,19 +129,26 @@ Formato de respuesta JSON:
 // POST /api/analyze-rfp
 router.post('/analyze-rfp', upload.array('files', 5), async (req, res) => {
   try {
+    console.log('[UPLOAD] Starting upload process...')
     const { name } = req.body
     const files = req.files
 
+    console.log('[UPLOAD] Files received:', files?.length || 0)
+    console.log('[UPLOAD] Name:', name)
+
     if (!files || files.length === 0) {
+      console.error('[UPLOAD] No files received')
       return res.status(400).json({ error: 'No se subieron archivos' })
     }
 
     if (!name) {
+      console.error('[UPLOAD] No name provided')
       return res.status(400).json({ error: 'Falta el nombre de la RFP' })
     }
 
     const authHeader = req.headers.authorization
     if (!authHeader) {
+      console.error('[UPLOAD] No auth header')
       return res.status(401).json({ error: 'No autorizado' })
     }
 
@@ -149,16 +156,30 @@ router.post('/analyze-rfp', upload.array('files', 5), async (req, res) => {
     const { data: { user }, error: userError } = await supabase.auth.getUser(token)
 
     if (userError || !user) {
+      console.error('[UPLOAD] Auth error:', userError)
       return res.status(401).json({ error: 'Token inválido' })
     }
 
+    console.log('[UPLOAD] User authenticated:', user.id)
+
     // Upload files to Supabase Storage
+    console.log('[UPLOAD] Starting Supabase Storage upload...')
     const uploadedFiles = []
 
     for (const file of files) {
       const fileName = `${user.id}/${Date.now()}_${file.originalname}`
-      const fileBuffer = fs.readFileSync(file.path)
+      console.log('[UPLOAD] Processing file:', file.originalname, 'Size:', file.size, 'Path:', file.path)
 
+      let fileBuffer
+      try {
+        fileBuffer = fs.readFileSync(file.path)
+        console.log('[UPLOAD] File read successfully, buffer size:', fileBuffer.length)
+      } catch (readError) {
+        console.error('[UPLOAD] Error reading file:', readError)
+        return res.status(500).json({ error: `Error al leer archivo: ${readError.message}` })
+      }
+
+      console.log('[UPLOAD] Uploading to Supabase:', fileName)
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('rfp-documents')
         .upload(fileName, fileBuffer, {
@@ -167,10 +188,18 @@ router.post('/analyze-rfp', upload.array('files', 5), async (req, res) => {
         })
 
       if (uploadError) {
-        console.error('Error uploading to Supabase:', uploadError)
-        files.forEach(f => fs.unlinkSync(f.path))
-        return res.status(500).json({ error: 'Error al subir archivos a Storage' })
+        console.error('[UPLOAD] Supabase upload error:', uploadError)
+        files.forEach(f => {
+          try {
+            fs.unlinkSync(f.path)
+          } catch (e) {
+            console.error('[UPLOAD] Error cleaning up temp file:', e)
+          }
+        })
+        return res.status(500).json({ error: `Error al subir archivos a Storage: ${uploadError.message}` })
       }
+
+      console.log('[UPLOAD] File uploaded successfully:', fileName)
 
       const { data: { publicUrl } } = supabase.storage
         .from('rfp-documents')
@@ -184,6 +213,7 @@ router.post('/analyze-rfp', upload.array('files', 5), async (req, res) => {
     }
 
     // Create RFP immediately with status "nueva" (before analysis)
+    console.log('[UPLOAD] Creating RFP record...')
     const { data: rfpData, error: rfpError } = await supabase
       .from('rfp_analyses')
       .insert({
@@ -196,15 +226,26 @@ router.post('/analyze-rfp', upload.array('files', 5), async (req, res) => {
       .single()
 
     if (rfpError) {
-      console.error('Error saving RFP:', rfpError)
-      return res.status(500).json({ error: 'Error al guardar RFP' })
+      console.error('[UPLOAD] Error saving RFP:', rfpError)
+      return res.status(500).json({ error: `Error al guardar RFP: ${rfpError.message}` })
     }
 
+    console.log('[UPLOAD] RFP created:', rfpData.id)
+
     // Clean up temp files
-    files.forEach(f => fs.unlinkSync(f.path))
+    console.log('[UPLOAD] Cleaning up temp files...')
+    files.forEach(f => {
+      try {
+        fs.unlinkSync(f.path)
+      } catch (e) {
+        console.error('[UPLOAD] Error cleaning temp file:', e)
+      }
+    })
 
     // RESPOND IMMEDIATELY (avoids 60s timeout)
+    console.log('[UPLOAD] Sending response...')
     res.json(rfpData)
+    console.log('[UPLOAD] Response sent, starting background processing...')
 
     // Continue processing in background (after response sent)
     const processAnalysis = async () => {
