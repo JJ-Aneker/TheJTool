@@ -6,13 +6,8 @@ import express from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { callBedrock } from './_lib/bedrockClient.js'
 import multer from 'multer'
-import { PDFExtract } from 'pdf.js-extract'
-import mammoth from 'mammoth'
 import fs from 'fs'
-import {
-  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-  AlignmentType, HeadingLevel, BorderStyle, WidthType, ShadingType
-} from 'docx'
+// LAZY IMPORTS: pdf.js-extract, mammoth, docx - loaded only when needed
 
 const router = express.Router()
 
@@ -28,6 +23,8 @@ const upload = multer({ dest: '/tmp/' })
 // ============================================================================
 
 async function extractPdfText(filePath) {
+  // Lazy load: only import when needed (reduces cold start)
+  const { PDFExtract } = await import('pdf.js-extract')
   const pdfExtract = new PDFExtract()
   const data = await pdfExtract.extract(filePath)
 
@@ -43,7 +40,9 @@ async function extractPdfText(filePath) {
 }
 
 async function extractDocxText(filePath) {
-  const result = await mammoth.extractRawText({ path: filePath })
+  // Lazy load: only import when needed (reduces cold start)
+  const mammoth = await import('mammoth')
+  const result = await mammoth.default.extractRawText({ path: filePath })
   return result.value
 }
 
@@ -873,6 +872,10 @@ function bullet(text) {
 // POST /api/rfp-generate-viability/:id
 router.post('/rfp-generate-viability/:id', async (req, res) => {
   try {
+    // Lazy load docx library (heavy, only load when generating docs)
+    const docx = await import('docx')
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, HeadingLevel, BorderStyle, WidthType, ShadingType } = docx
+
     const { id } = req.params
 
     const authHeader = req.headers.authorization
@@ -1163,6 +1166,10 @@ router.post('/rfp-generate-viability/:id', async (req, res) => {
 // POST /api/rfp-generate-tasks/:id
 router.post('/rfp-generate-tasks/:id', async (req, res) => {
   try {
+    // Lazy load docx library (heavy, only load when generating docs)
+    const docx = await import('docx')
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, HeadingLevel, BorderStyle, WidthType } = docx
+
     const { id } = req.params
 
     const authHeader = req.headers.authorization
