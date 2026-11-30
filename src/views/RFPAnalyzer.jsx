@@ -7,7 +7,7 @@ import {
   ClockCircleOutlined, ExclamationCircleOutlined, FilterOutlined,
   SearchOutlined, PlusOutlined, ArrowLeftOutlined, FileWordOutlined,
   FilePdfOutlined, LoadingOutlined, DeleteOutlined, TrophyOutlined,
-  BellOutlined, MoreOutlined, UnorderedListOutlined
+  BellOutlined, MoreOutlined, UnorderedListOutlined, WarningOutlined, TeamOutlined
 } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
@@ -774,35 +774,6 @@ export default function RFPAnalyzer() {
                       </Card>
                     )}
 
-                    {currentRfp.risks?.length > 0 && (
-                      <Card title="Riesgos Principales">
-                        <Timeline
-                          items={currentRfp.risks.map(risk => ({
-                            color: risk.severity === 'high' ? 'red' : risk.severity === 'medium' ? 'orange' : 'blue',
-                            children: (
-                              <div>
-                                <div><strong>{risk.risk}</strong></div>
-                                <div className="cell-muted">{risk.description}</div>
-                              </div>
-                            )
-                          }))}
-                        />
-                      </Card>
-                    )}
-
-                    {/* Secciones de trabajo */}
-                    {currentRfp.sections && currentRfp.sections.length > 0 && (
-                      <Card title="Reparto de Trabajo por Áreas">
-                        <Table
-                          columns={sectionsColumns}
-                          dataSource={currentRfp.sections}
-                          rowKey="id"
-                          pagination={false}
-                          size="small"
-                        />
-                      </Card>
-                    )}
-
                     {/* Generar Documentos */}
                     <Card title="Generar Documentos">
                       <div style={{ display: 'flex', gap: 12 }}>
@@ -832,6 +803,48 @@ export default function RFPAnalyzer() {
                   </span>
                 ),
                 children: <RFPRequirements rfpId={currentRfp.id} />
+              },
+              {
+                key: 'risks',
+                label: (
+                  <span>
+                    <WarningOutlined /> Riesgos
+                  </span>
+                ),
+                children: currentRfp.risks?.length > 0 ? (
+                  <Timeline
+                    items={currentRfp.risks.map(risk => ({
+                      color: risk.severity === 'high' ? 'red' : risk.severity === 'medium' ? 'orange' : 'blue',
+                      children: (
+                        <div>
+                          <div><strong>{risk.risk}</strong></div>
+                          <div className="cell-muted">{risk.description}</div>
+                        </div>
+                      )
+                    }))}
+                  />
+                ) : (
+                  <Empty description="No se identificaron riesgos" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                )
+              },
+              {
+                key: 'sections',
+                label: (
+                  <span>
+                    <TeamOutlined /> Reparto de trabajo
+                  </span>
+                ),
+                children: currentRfp.sections?.length > 0 ? (
+                  <Table
+                    columns={sectionsColumns}
+                    dataSource={currentRfp.sections}
+                    rowKey="id"
+                    pagination={false}
+                    size="small"
+                  />
+                ) : (
+                  <Empty description="Sin reparto de trabajo" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                )
               },
               {
                 key: 'scoring',
