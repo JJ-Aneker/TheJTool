@@ -458,6 +458,7 @@ export default function RFPAnalyzer() {
   if (!currentRfp) {
     return (
       <div className="rfp-analyzer">
+        {modalContextHolder}
         <header className="rfp-header">
           <div>
             <h1>RFP Analyzer</h1>
