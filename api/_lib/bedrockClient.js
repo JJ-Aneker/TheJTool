@@ -146,6 +146,7 @@ export async function callBedrock(params, options = {}) {
       input_tokens: inputTokens,
       output_tokens: outputTokens
     },
+    stop_reason: response.stopReason === 'max_tokens' ? 'max_tokens' : response.stopReason,
     model: modelId
   }
 }

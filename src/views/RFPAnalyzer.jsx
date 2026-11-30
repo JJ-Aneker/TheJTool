@@ -164,7 +164,7 @@ export default function RFPAnalyzer() {
         {},
         {
           headers: { Authorization: `Bearer ${session.access_token}` },
-          timeout: 30000
+          timeout: 290000
         }
       )
 
@@ -177,7 +177,7 @@ export default function RFPAnalyzer() {
         {},
         {
           headers: { Authorization: `Bearer ${session.access_token}` },
-          timeout: 40000
+          timeout: 290000
         }
       )
 
@@ -207,21 +207,7 @@ export default function RFPAnalyzer() {
         message.error('Error: ' + (error.response?.data?.error || error.message))
       }
 
-      // Mark as error if RFP was created
-      if (rfpId) {
-        try {
-          const { data: { session } } = await supabase.auth.getSession()
-          await axios.patch(
-            `/api/rfp-status/${rfpId}`,
-            { status: 'error_analisis' },
-            {
-              headers: { Authorization: `Bearer ${session.access_token}` }
-            }
-          )
-        } catch (e) {
-          console.error('Error marking RFP as failed:', e)
-        }
-      }
+      if (rfpId) await loadRfps()
     } finally {
       setAnalyzing(false)
       setAnalysisProgress(0)

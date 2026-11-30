@@ -104,11 +104,15 @@ Formato de respuesta JSON:
     model: 'claude-haiku-4-5-20251001',
     system: systemPrompt,
     messages: [{ role: 'user', content: userPrompt }],
-    max_tokens: 4096
+    max_tokens: 16000
   }, {
     userId,
     module: 'rfp-analyzer'
   })
+
+  if (response.stop_reason === 'max_tokens') {
+    throw new Error('La respuesta de la IA se cortó por longitud (análisis de viabilidad)')
+  }
 
   const content = response.content[0].text
 
@@ -412,7 +416,7 @@ router.post('/analyze-rfp/:id/process', async (req, res) => {
         deadlines: analysis.deadlines,
         risks: analysis.risks,
         technical_requirements: analysis.technical_requirements,
-        status: 'procesando' // Changed to 'procesando' instead of 'analizada'
+        status: 'analizada'
       })
       .eq('id', id)
 
@@ -492,15 +496,16 @@ router.post('/analyze-rfp/:id/process-requirements', async (req, res) => {
 
     // Extract requirements with AI
     const reqSystemPrompt = `Eres un experto en análisis de RFPs y sistemas DMS.
-Analiza el siguiente texto y extrae TODOS los requisitos técnicos y funcionales.
+Analiza el siguiente texto y extrae los requisitos técnicos y funcionales.
+Agrupa los requisitos similares en uno solo y devuelve como máximo 60, priorizando los más relevantes.
 
 Para cada requisito:
-- requirement_text: descripción clara del requisito
+- requirement_text: descripción clara del requisito (máximo 30 palabras)
 - category: clasificación (Core DMS, Autenticación, Web/Portal, Integración, Workflow, Seguridad, Búsqueda, Reporting, Otros)
 - therefore_coverage: "nativo" (Therefore™ lo tiene), "desarrollo" (hay que desarrollarlo), "integracion" (requiere integración), "no_aplica"
 - effort_level: "bajo" (<2 días), "medio" (2-5 días), "alto" (5-10 días), "muy_alto" (>10 días)
 - priority: 1-10 (10 = crítico, 1 = nice-to-have)
-- notes: observaciones breves
+- notes: observaciones breves (máximo 15 palabras)
 
 Responde SOLO en JSON válido con este formato:
 {
@@ -520,11 +525,15 @@ Responde SOLO en JSON válido con este formato:
       model: 'claude-haiku-4-5-20251001',
       system: reqSystemPrompt,
       messages: [{ role: 'user', content: `Extrae los requisitos de este RFP:\n\n${extractedText}` }],
-      max_tokens: 4096
+      max_tokens: 32000
     }, {
       userId: user.id,
       module: 'rfp-requirements-extraction'
     })
+
+    if (reqResponse.stop_reason === 'max_tokens') {
+      throw new Error('La respuesta de la IA se cortó por longitud (extracción de requisitos)')
+    }
 
     const reqContent = reqResponse.content[0].text
     let reqParsed
@@ -1445,11 +1454,15 @@ Responde SOLO en JSON válido con este formato:
       model: 'claude-haiku-4-5-20251001',
       system: systemPrompt,
       messages: [{ role: 'user', content: `Extrae los requisitos de este RFP:\n\n${textToAnalyze}` }],
-      max_tokens: 4096
+      max_tokens: 16000
     }, {
       userId: user.id,
       module: 'rfp-requirements-extraction'
     })
+
+    if (response.stop_reason === 'max_tokens') {
+      throw new Error('La respuesta de la IA se cortó por longitud (extracción de requisitos)')
+    }
 
     const content = response.content[0].text
     let parsed
