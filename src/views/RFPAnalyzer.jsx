@@ -141,7 +141,8 @@ export default function RFPAnalyzer() {
           headers: {
             Authorization: `Bearer ${session.access_token}`,
             'Content-Type': 'multipart/form-data'
-          }
+          },
+          timeout: 60000 // 60 segundos máximo
         }
       )
 
