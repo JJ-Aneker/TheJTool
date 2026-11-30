@@ -7,13 +7,14 @@ import {
   ClockCircleOutlined, ExclamationCircleOutlined, FilterOutlined,
   SearchOutlined, PlusOutlined, ArrowLeftOutlined, FileWordOutlined,
   FilePdfOutlined, LoadingOutlined, DeleteOutlined, TrophyOutlined,
-  BellOutlined, MoreOutlined
+  BellOutlined, MoreOutlined, UnorderedListOutlined
 } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
 import axios from 'axios'
 import RFPTags from '../components/RFPTags'
 import RFPScoring from '../components/RFPScoring'
+import RFPRequirements from '../components/RFPRequirements'
 import '../styles/rfp-analyzer.css'
 
 const { Dragger } = Upload
@@ -733,54 +734,6 @@ export default function RFPAnalyzer() {
           <p>{currentRfp.viability_reason}</p>
         </Card>
 
-        {/* Plazos */}
-        {currentRfp.deadline && (
-          <Card title="Plazos Críticos">
-            <p><strong>Deadline de propuesta:</strong> {new Date(currentRfp.deadline).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-            {currentRfp.milestones && currentRfp.milestones.length > 0 && (
-              <Timeline
-                items={currentRfp.milestones.map(m => ({
-                  children: (
-                    <div>
-                      <div><strong>{new Date(m.date).toLocaleDateString('es-ES')}</strong></div>
-                      <div className="cell-muted">{m.description}</div>
-                    </div>
-                  )
-                }))}
-              />
-            )}
-          </Card>
-        )}
-
-        {/* Riesgos */}
-        {currentRfp.risks && currentRfp.risks.length > 0 && (
-          <Card title="Riesgos Principales">
-            <Timeline
-              items={currentRfp.risks.map(risk => ({
-                color: risk.severity === 'high' ? 'red' : risk.severity === 'medium' ? 'orange' : 'blue',
-                children: (
-                  <div>
-                    <div><strong>{risk.risk}</strong></div>
-                    <div className="cell-muted">{risk.description}</div>
-                  </div>
-                )
-              }))}
-            />
-          </Card>
-        )}
-
-        {/* Requisitos Técnicos */}
-        {currentRfp.technical_requirements && currentRfp.technical_requirements.length > 0 && (
-          <Card title="Requisitos Técnicos">
-            <ul>
-              {currentRfp.technical_requirements.map((req, idx) => (
-                <li key={idx}>{req}</li>
-              ))}
-            </ul>
-          </Card>
-        )}
-
-        {/* Tabs con funcionalidades avanzadas */}
         <Card>
           <Tabs
             defaultActiveKey="overview"
@@ -794,14 +747,46 @@ export default function RFPAnalyzer() {
                 ),
                 children: (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    {/* Requisitos Técnicos */}
-                    {currentRfp.technical_requirements && currentRfp.technical_requirements.length > 0 && (
-                      <Card title="🔧 Requisitos Técnicos">
-                        <ul style={{ marginLeft: '20px' }}>
-                          {currentRfp.technical_requirements.map((req, i) => (
-                            <li key={i}>{req}</li>
-                          ))}
-                        </ul>
+                    {(currentRfp.summary || currentRfp.client_name) && (
+                      <Card title="Resumen del pliego">
+                        {currentRfp.client_name && <p><strong>Cliente:</strong> {currentRfp.client_name}</p>}
+                        {currentRfp.summary && <p style={{ margin: 0 }}>{currentRfp.summary}</p>}
+                      </Card>
+                    )}
+
+                    {(currentRfp.deadlines?.deadline || currentRfp.deadlines?.milestones?.length > 0) && (
+                      <Card title="Plazos Críticos">
+                        {currentRfp.deadlines.deadline && (
+                          <p><strong>Deadline de propuesta:</strong> {new Date(currentRfp.deadlines.deadline).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                        )}
+                        {currentRfp.deadlines.milestones?.length > 0 && (
+                          <Timeline
+                            items={currentRfp.deadlines.milestones.map(m => ({
+                              children: (
+                                <div>
+                                  <div><strong>{new Date(m.date).toLocaleDateString('es-ES')}</strong></div>
+                                  <div className="cell-muted">{m.description}</div>
+                                </div>
+                              )
+                            }))}
+                          />
+                        )}
+                      </Card>
+                    )}
+
+                    {currentRfp.risks?.length > 0 && (
+                      <Card title="Riesgos Principales">
+                        <Timeline
+                          items={currentRfp.risks.map(risk => ({
+                            color: risk.severity === 'high' ? 'red' : risk.severity === 'medium' ? 'orange' : 'blue',
+                            children: (
+                              <div>
+                                <div><strong>{risk.risk}</strong></div>
+                                <div className="cell-muted">{risk.description}</div>
+                              </div>
+                            )
+                          }))}
+                        />
                       </Card>
                     )}
 
@@ -838,6 +823,15 @@ export default function RFPAnalyzer() {
                     </Card>
                   </div>
                 )
+              },
+              {
+                key: 'requirements',
+                label: (
+                  <span>
+                    <UnorderedListOutlined /> Requisitos
+                  </span>
+                ),
+                children: <RFPRequirements rfpId={currentRfp.id} />
               },
               {
                 key: 'scoring',

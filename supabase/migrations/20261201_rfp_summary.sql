@@ -1,0 +1,1 @@
+ALTER TABLE rfp_analyses ADD COLUMN IF NOT EXISTS summary TEXT;

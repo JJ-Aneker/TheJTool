@@ -58,6 +58,8 @@ Responde ÚNICAMENTE en formato JSON válido con la estructura especificada.`
 
 Analiza el pliego de RFP y extrae:
 
+0. **Resumen**: 3-5 frases sobre qué se licita: cliente, objeto, alcance, duración del contrato, volúmenes y presupuesto si aparecen. Indica también el nombre del cliente.
+
 1. **Viabilidad** (alta/media/baja): Evalúa si un producto DMS (Document Management System) como Therefore™ puede cubrir los requisitos. Considera:
    - Si la RFP pide funcionalidades específicas de DMS (archivo, búsqueda, workflow, retención) → viabilidad ALTA
    - Si la RFP pide funcionalidades que requieren desarrollo adicional (portales web, integraciones complejas) → viabilidad MEDIA
@@ -85,6 +87,8 @@ Analiza el pliego de RFP y extrae:
 
 Formato de respuesta JSON:
 {
+  "summary": "...",
+  "client_name": "... o null",
   "viability": "alta" | "media" | "baja",
   "viability_reason": "...",
   "deadlines": {
@@ -416,6 +420,7 @@ router.post('/analyze-rfp/:id/process', async (req, res) => {
         deadlines: analysis.deadlines,
         risks: analysis.risks,
         technical_requirements: analysis.technical_requirements,
+        client_name: analysis.client_name || null,
         status: 'analizada'
       })
       .eq('id', id)
@@ -423,6 +428,29 @@ router.post('/analyze-rfp/:id/process', async (req, res) => {
     if (updateError) {
       console.error('Error updating RFP:', updateError)
       return res.status(500).json({ error: updateError.message })
+    }
+
+    // Separate update: the summary column only exists once migration 20261201 is applied
+    if (analysis.summary) {
+      const { error: summaryError } = await supabase
+        .from('rfp_analyses')
+        .update({ summary: analysis.summary })
+        .eq('id', id)
+      if (summaryError) console.error(`[RFP ${id}] Summary not saved:`, summaryError.message)
+    }
+
+    if (Array.isArray(analysis.sections) && analysis.sections.length > 0) {
+      await supabase.from('rfp_sections').delete().eq('rfp_id', id)
+      const { error: sectionsError } = await supabase.from('rfp_sections').insert(
+        analysis.sections.map((s, i) => ({
+          rfp_id: id,
+          section_name: s.section_name,
+          area: s.area || 'Otra',
+          priority: s.priority === 'critical' ? 'critical' : 'optional',
+          order_index: i
+        }))
+      )
+      if (sectionsError) console.error(`[RFP ${id}] Sections not saved:`, sectionsError.message)
     }
 
     console.log(`[RFP ${id}] Viability analysis complete`)
@@ -565,6 +593,7 @@ Responde SOLO en JSON válido con este formato:
         notes: req.notes || null
       }))
 
+      await supabase.from('rfp_requirements').delete().eq('rfp_id', id)
       await supabase.from('rfp_requirements').insert(requirementsToInsert)
       console.log(`[RFP ${id}] ${reqParsed.requirements.length} requisitos extraídos`)
     }
