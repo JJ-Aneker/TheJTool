@@ -34,6 +34,7 @@ const VIABILITY_CONFIG = {
 }
 
 export default function RFPAnalyzer() {
+  const [modal, modalContextHolder] = Modal.useModal()
   const [rfps, setRfps] = useState([])
   const [currentRfp, setCurrentRfp] = useState(null)
   const [currentTags, setCurrentTags] = useState([])
@@ -593,7 +594,7 @@ export default function RFPAnalyzer() {
                         label: 'Eliminar',
                         danger: true,
                         onClick: () => {
-                          Modal.confirm({
+                          modal.confirm({
                             title: `¿Eliminar «${rfp.name}»?`,
                             content: 'Se eliminarán todos los datos asociados. Esta acción no se puede deshacer.',
                             okText: 'Eliminar',
@@ -699,6 +700,7 @@ export default function RFPAnalyzer() {
   // ========================================================================
   return (
     <div className="rfp-analyzer">
+      {modalContextHolder}
       <header className="rfp-header">
         <div>
           <Button

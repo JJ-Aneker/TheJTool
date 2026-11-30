@@ -744,7 +744,7 @@ router.delete('/analyze-rfp/:id', async (req, res) => {
     // Verify ownership
     const { data: rfp, error: rfpError } = await supabase
       .from('rfp_analyses')
-      .select('user_id')
+      .select('user_id, files_urls')
       .eq('id', id)
       .single()
 
@@ -754,6 +754,12 @@ router.delete('/analyze-rfp/:id', async (req, res) => {
 
     if (rfp.user_id !== user.id) {
       return res.status(403).json({ error: 'No tienes permiso para eliminar esta RFP' })
+    }
+
+    const paths = (rfp.files_urls || []).map(f => f.path).filter(Boolean)
+    if (paths.length > 0) {
+      const { error: storageError } = await supabase.storage.from('rfp-documents').remove(paths)
+      if (storageError) console.error('Error deleting RFP files:', storageError)
     }
 
     // Delete RFP (cascade will delete related data)
@@ -1810,8 +1816,8 @@ router.post('/rfp-compare', async (req, res) => {
   }
 })
 
-// Vercel serverless function handler
-export default async function handler(req, res) {
+// Vercel serverless function handler (also mounted at /api by server.js)
+export default async function handler(req, res, next) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -1824,14 +1830,21 @@ export default async function handler(req, res) {
     return
   }
 
-  // Use the router as middleware
-  return new Promise((resolve, reject) => {
+  // Vercel keeps the /api prefix; router routes are declared without it
+  if (req.url.startsWith('/api/')) req.url = req.url.slice(4)
+
+  return new Promise((resolve) => {
     router(req, res, (err) => {
-      if (err) {
-        reject(err)
+      if (next) {
+        next(err)
+      } else if (err) {
+        console.error('RFP router error:', err)
+        res.status(500).json({ error: err.message })
       } else {
-        resolve()
+        res.status(404).json({ error: `Ruta no encontrada: ${req.method} ${req.url}` })
       }
+      resolve()
     })
+    res.on('finish', resolve)
   })
 }
