@@ -124,6 +124,8 @@ export default function RFPAnalyzer() {
       return
     }
 
+    let rfpId = null
+
     try {
       setAnalyzing(true)
       setAnalysisProgress(0)
@@ -133,8 +135,9 @@ export default function RFPAnalyzer() {
       formData.append('name', rfpName)
       fileList.forEach(file => formData.append('files', file))
 
-      // Upload file and create RFP (responds immediately)
-      const response = await axios.post(
+      // STEP 1: Upload file (fast, <2s)
+      message.info('Subiendo documento...')
+      const uploadResponse = await axios.post(
         '/api/analyze-rfp',
         formData,
         {
@@ -142,64 +145,82 @@ export default function RFPAnalyzer() {
             Authorization: `Bearer ${session.access_token}`,
             'Content-Type': 'multipart/form-data'
           },
-          timeout: 60000 // 60 segundos máximo
+          timeout: 30000
         }
       )
 
-      const rfpId = response.data.id
-      message.success('RFP creada. Analizando en segundo plano...')
+      rfpId = uploadResponse.data.id
+      setAnalysisProgress(20)
       setFileList([])
       setRfpName('')
-      setShowNewRfpModal(false) // Cerrar modal
+      setShowNewRfpModal(false)
       await loadRfps()
 
-      // Poll for analysis completion
-      let progress = 20
-      const pollInterval = setInterval(async () => {
-        try {
-          progress = Math.min(progress + 10, 95)
-          setAnalysisProgress(progress)
-
-          const { data: { session: currentSession } } = await supabase.auth.getSession()
-          const statusResponse = await axios.get(
-            `/api/analyze-rfp/${rfpId}`,
-            {
-              headers: { Authorization: `Bearer ${currentSession.access_token}` }
-            }
-          )
-
-          if (statusResponse.data.status === 'analizada') {
-            clearInterval(pollInterval)
-            setAnalysisProgress(100)
-            message.success('Análisis completado')
-            await loadRfps()
-            await loadDashboard()
-            setCurrentRfp(statusResponse.data)
-            setAnalyzing(false)
-            setAnalysisProgress(0)
-          } else if (statusResponse.data.status === 'error_analisis') {
-            clearInterval(pollInterval)
-            message.error('Error en el análisis. Revisa el RFP.')
-            setAnalyzing(false)
-            setAnalysisProgress(0)
-          }
-        } catch (err) {
-          console.error('Polling error:', err)
+      // STEP 2: Analyze viability (medium, ~8-15s)
+      message.info('Extrayendo texto y analizando viabilidad...')
+      await axios.post(
+        `/api/analyze-rfp/${rfpId}/process`,
+        {},
+        {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          timeout: 30000
         }
-      }, 3000) // Poll every 3 seconds
+      )
 
-      // Safety timeout: stop polling after 5 minutes
-      setTimeout(() => {
-        clearInterval(pollInterval)
-        if (analyzing) {
-          message.warning('El análisis está tardando más de lo esperado. Recarga la página.')
-          setAnalyzing(false)
-          setAnalysisProgress(0)
+      setAnalysisProgress(60)
+
+      // STEP 3: Extract requirements (slow, ~15-25s)
+      message.info('Extrayendo requisitos...')
+      await axios.post(
+        `/api/analyze-rfp/${rfpId}/process-requirements`,
+        {},
+        {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          timeout: 40000
         }
-      }, 300000)
+      )
+
+      setAnalysisProgress(100)
+      message.success('Análisis completado')
+
+      // Reload data
+      await loadRfps()
+      await loadDashboard()
+
+      // Load detail
+      const detailResponse = await axios.get(
+        `/api/analyze-rfp/${rfpId}`,
+        {
+          headers: { Authorization: `Bearer ${session.access_token}` }
+        }
+      )
+      setCurrentRfp(detailResponse.data)
+
     } catch (error) {
       console.error('Error analyzing RFP:', error)
-      message.error('Error al analizar la RFP: ' + (error.response?.data?.error || error.message))
+
+      // Show specific error
+      if (error.code === 'ECONNABORTED') {
+        message.error('Timeout: La operación tardó demasiado. Revisa el RFP más tarde.')
+      } else {
+        message.error('Error: ' + (error.response?.data?.error || error.message))
+      }
+
+      // Mark as error if RFP was created
+      if (rfpId) {
+        try {
+          const { data: { session } } = await supabase.auth.getSession()
+          await axios.patch(
+            `/api/rfp-status/${rfpId}`,
+            { status: 'error_analisis' },
+            {
+              headers: { Authorization: `Bearer ${session.access_token}` }
+            }
+          )
+        } catch (e) {
+          console.error('Error marking RFP as failed:', e)
+        }
+      }
     } finally {
       setAnalyzing(false)
       setAnalysisProgress(0)

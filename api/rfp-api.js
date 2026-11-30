@@ -242,215 +242,9 @@ router.post('/analyze-rfp', upload.array('files', 5), async (req, res) => {
       }
     })
 
-    // RESPOND IMMEDIATELY (avoids 60s timeout)
-    console.log('[UPLOAD] Sending response...')
+    // RESPOND IMMEDIATELY (upload complete, analysis will be triggered by frontend)
+    console.log('[UPLOAD] Upload complete, sending response...')
     res.json(rfpData)
-    console.log('[UPLOAD] Response sent, starting background processing...')
-
-    // Continue processing in background (after response sent)
-    const processAnalysis = async () => {
-      try {
-        const firstFile = files[0]
-        let extractedText = ''
-
-        // Download from storage for processing
-        const { data: fileData } = await supabase.storage
-          .from('rfp-documents')
-          .download(uploadedFiles[0].path)
-
-        const buffer = Buffer.from(await fileData.arrayBuffer())
-        const tempPath = `/tmp/temp_${Date.now()}_${firstFile.originalname}`
-        fs.writeFileSync(tempPath, buffer)
-
-        if (firstFile.mimetype === 'application/pdf') {
-          extractedText = await extractPdfText(tempPath)
-        } else if (firstFile.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-          extractedText = await extractDocxText(tempPath)
-        }
-
-        fs.unlinkSync(tempPath)
-
-        // 1. Analyze with Bedrock (viability)
-        const analysis = await analyzeWithBedrock(extractedText, firstFile.originalname, user.id)
-
-        // Update RFP with analysis results
-        await supabase
-          .from('rfp_analyses')
-          .update({
-            viability: analysis.viability,
-            viability_reason: analysis.viability_reason,
-            deadlines: analysis.deadlines,
-            risks: analysis.risks,
-            technical_requirements: analysis.technical_requirements,
-            status: 'analizada'
-          })
-          .eq('id', rfpData.id)
-
-        console.log(`[RFP ${rfpData.id}] Análisis básico completado`)
-
-        // 2. AUTO-EXTRACT REQUIREMENTS with AI
-        try {
-          const reqSystemPrompt = `Eres un experto en análisis de RFPs y sistemas DMS.
-Analiza el siguiente texto y extrae TODOS los requisitos técnicos y funcionales.
-
-Para cada requisito:
-- requirement_text: descripción clara del requisito
-- category: clasificación (Core DMS, Autenticación, Web/Portal, Integración, Workflow, Seguridad, Búsqueda, Reporting, Otros)
-- therefore_coverage: "nativo" (Therefore™ lo tiene), "desarrollo" (hay que desarrollarlo), "integracion" (requiere integración), "no_aplica"
-- effort_level: "bajo" (<2 días), "medio" (2-5 días), "alto" (5-10 días), "muy_alto" (>10 días)
-- priority: 1-10 (10 = crítico, 1 = nice-to-have)
-- notes: observaciones breves
-
-Responde SOLO en JSON válido con este formato:
-{
-  "requirements": [
-    {
-      "requirement_text": "...",
-      "category": "...",
-      "therefore_coverage": "...",
-      "effort_level": "...",
-      "priority": 1-10,
-      "notes": "..."
-    }
-  ]
-}`
-
-          const reqResponse = await callBedrock({
-            model: 'claude-haiku-4-5-20251001',
-            system: reqSystemPrompt,
-            messages: [{ role: 'user', content: `Extrae los requisitos de este RFP:\n\n${extractedText}` }],
-            max_tokens: 4096
-          }, {
-            userId: user.id,
-            module: 'rfp-requirements-extraction-auto'
-          })
-
-          const reqContent = reqResponse.content[0].text
-          let reqParsed
-
-          try {
-            reqParsed = JSON.parse(reqContent)
-          } catch (e) {
-            // Try to extract JSON from markdown code blocks
-            const jsonMatch = reqContent.match(/```json\s*([\s\S]*?)\s*```/)
-            if (jsonMatch) {
-              reqParsed = JSON.parse(jsonMatch[1])
-            } else {
-              const jsonMatch2 = reqContent.match(/\{[\s\S]*\}/)
-              if (jsonMatch2) {
-                reqParsed = JSON.parse(jsonMatch2[0])
-              } else {
-                throw new Error('No se pudo extraer JSON de la respuesta')
-              }
-            }
-          }
-
-          if (reqParsed.requirements && reqParsed.requirements.length > 0) {
-            const requirementsToInsert = reqParsed.requirements.map(req => ({
-              rfp_id: rfpData.id,
-              requirement_text: req.requirement_text,
-              category: req.category,
-              therefore_coverage: req.therefore_coverage,
-              effort_level: req.effort_level,
-              priority: req.priority || 5,
-              notes: req.notes || null
-            }))
-
-            await supabase.from('rfp_requirements').insert(requirementsToInsert)
-            console.log(`[RFP ${rfpData.id}] ${reqParsed.requirements.length} requisitos extraídos`)
-          }
-        } catch (reqError) {
-          console.error(`[RFP ${rfpData.id}] Error extrayendo requisitos:`, reqError.message)
-        }
-
-        // 3. AUTO-ANALYZE RISK CLAUSES with AI
-        try {
-          const riskSystemPrompt = `Eres un experto legal en análisis de RFPs y contratos públicos.
-Analiza el siguiente RFP y detecta TODAS las cláusulas de riesgo: penalizaciones, garantías, exclusividades, restricciones.
-
-Para cada cláusula:
-- clause_text: texto exacto de la cláusula
-- clause_type: "penalizacion", "garantia", "exclusividad", "restrictivo", "oportunidad"
-- risk_level: "alto" (peligroso), "medio" (revisar), "bajo" (menor), "positivo" (favorable)
-- section_reference: referencia al apartado del pliego
-- recommendation: qué hacer con esta cláusula
-
-Responde SOLO en JSON válido:
-{
-  "clauses": [
-    {
-      "clause_text": "...",
-      "clause_type": "...",
-      "risk_level": "...",
-      "section_reference": "...",
-      "recommendation": "..."
-    }
-  ]
-}`
-
-          const riskResponse = await callBedrock({
-            model: 'claude-haiku-4-5-20251001',
-            system: riskSystemPrompt,
-            messages: [{ role: 'user', content: `Analiza las cláusulas de riesgo de este RFP:\n\nNombre: ${rfpData.name}\n\nViabilidad: ${analysis.viability}\nRazón: ${analysis.viability_reason}\n\nRiesgos identificados:\n${JSON.stringify(analysis.risks || [])}` }],
-            max_tokens: 4096
-          }, {
-            userId: user.id,
-            module: 'rfp-risk-analysis-auto'
-          })
-
-          const riskContent = riskResponse.content[0].text
-          let riskParsed
-
-          try {
-            riskParsed = JSON.parse(riskContent)
-          } catch (e) {
-            // Try to extract JSON from markdown code blocks
-            const jsonMatch = riskContent.match(/```json\s*([\s\S]*?)\s*```/)
-            if (jsonMatch) {
-              riskParsed = JSON.parse(jsonMatch[1])
-            } else {
-              const jsonMatch2 = riskContent.match(/\{[\s\S]*\}/)
-              if (jsonMatch2) {
-                riskParsed = JSON.parse(jsonMatch2[0])
-              } else {
-                throw new Error('No se pudo extraer JSON de la respuesta')
-              }
-            }
-          }
-
-          if (riskParsed.clauses && riskParsed.clauses.length > 0) {
-            const clausesToInsert = riskParsed.clauses.map(clause => ({
-              rfp_id: rfpData.id,
-              clause_text: clause.clause_text,
-              clause_type: clause.clause_type,
-              risk_level: clause.risk_level,
-              section_reference: clause.section_reference || null,
-              recommendation: clause.recommendation || null
-            }))
-
-            await supabase.from('rfp_risk_clauses').insert(clausesToInsert)
-            console.log(`[RFP ${rfpData.id}] ${riskParsed.clauses.length} cláusulas de riesgo identificadas`)
-          }
-        } catch (riskError) {
-          console.error(`[RFP ${rfpData.id}] Error analizando riesgos:`, riskError.message)
-        }
-
-        console.log(`[RFP ${rfpData.id}] ✅ Análisis completo terminado`)
-
-      } catch (error) {
-        console.error('Background analysis error:', error)
-        // Update status to show error
-        await supabase
-          .from('rfp_analyses')
-          .update({ status: 'error_analisis' })
-          .eq('id', rfpData.id)
-      }
-    }
-
-    // Start background processing (don't await)
-    processAnalysis().catch(err => console.error('Process error:', err))
-
-    // Response already sent in line 207, background process continues
 
   } catch (error) {
     console.error('Error analyzing RFP:', error)
@@ -549,9 +343,241 @@ router.get('/analyze-rfp/:id', async (req, res) => {
   }
 })
 
+// POST /api/analyze-rfp/:id/process - Start analysis (Vercel-friendly: quick steps)
+router.post('/analyze-rfp/:id/process', async (req, res) => {
+  try {
+    const { id } = req.params
+
+    const authHeader = req.headers.authorization
+    if (!authHeader) {
+      return res.status(401).json({ error: 'No autorizado' })
+    }
+
+    const token = authHeader.replace('Bearer ', '')
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token)
+
+    if (userError || !user) {
+      return res.status(401).json({ error: 'Token inválido' })
+    }
+
+    // Verify ownership
+    const { data: rfp, error: rfpError } = await supabase
+      .from('rfp_analyses')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .single()
+
+    if (rfpError || !rfp) {
+      return res.status(404).json({ error: 'RFP no encontrada' })
+    }
+
+    if (!rfp.files_urls || rfp.files_urls.length === 0) {
+      return res.status(400).json({ error: 'RFP sin archivos' })
+    }
+
+    // Extract text from first file
+    const firstFile = rfp.files_urls[0]
+    const { data: fileData } = await supabase.storage
+      .from('rfp-documents')
+      .download(firstFile.path)
+
+    if (!fileData) {
+      return res.status(500).json({ error: 'Error descargando archivo' })
+    }
+
+    const buffer = Buffer.from(await fileData.arrayBuffer())
+    const tempPath = `/tmp/temp_${Date.now()}_${firstFile.name}`
+    fs.writeFileSync(tempPath, buffer)
+
+    let extractedText = ''
+    const mimeType = firstFile.name.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+    if (mimeType === 'application/pdf') {
+      extractedText = await extractPdfText(tempPath)
+    } else {
+      extractedText = await extractDocxText(tempPath)
+    }
+
+    fs.unlinkSync(tempPath)
+
+    // Analyze viability with Bedrock
+    const analysis = await analyzeWithBedrock(extractedText, firstFile.name, user.id)
+
+    // Update RFP with basic analysis
+    const { error: updateError } = await supabase
+      .from('rfp_analyses')
+      .update({
+        viability: analysis.viability,
+        viability_reason: analysis.viability_reason,
+        deadlines: analysis.deadlines,
+        risks: analysis.risks,
+        technical_requirements: analysis.technical_requirements,
+        status: 'procesando' // Changed to 'procesando' instead of 'analizada'
+      })
+      .eq('id', id)
+
+    if (updateError) {
+      console.error('Error updating RFP:', updateError)
+      return res.status(500).json({ error: updateError.message })
+    }
+
+    console.log(`[RFP ${id}] Viability analysis complete`)
+
+    // Respond immediately
+    res.json({ success: true, step: 'viability', rfp_id: id })
+
+  } catch (error) {
+    console.error('Error processing RFP:', error)
+    res.status(500).json({ error: error.message })
+  }
+})
+
+// POST /api/analyze-rfp/:id/process-requirements - Extract requirements (separate step)
+router.post('/analyze-rfp/:id/process-requirements', async (req, res) => {
+  try {
+    const { id } = req.params
+
+    const authHeader = req.headers.authorization
+    if (!authHeader) {
+      return res.status(401).json({ error: 'No autorizado' })
+    }
+
+    const token = authHeader.replace('Bearer ', '')
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token)
+
+    if (userError || !user) {
+      return res.status(401).json({ error: 'Token inválido' })
+    }
+
+    // Verify ownership
+    const { data: rfp, error: rfpError } = await supabase
+      .from('rfp_analyses')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .single()
+
+    if (rfpError || !rfp) {
+      return res.status(404).json({ error: 'RFP no encontrada' })
+    }
+
+    if (!rfp.files_urls || rfp.files_urls.length === 0) {
+      return res.status(400).json({ error: 'RFP sin archivos' })
+    }
+
+    // Extract text again
+    const firstFile = rfp.files_urls[0]
+    const { data: fileData } = await supabase.storage
+      .from('rfp-documents')
+      .download(firstFile.path)
+
+    if (!fileData) {
+      return res.status(500).json({ error: 'Error descargando archivo' })
+    }
+
+    const buffer = Buffer.from(await fileData.arrayBuffer())
+    const tempPath = `/tmp/temp_${Date.now()}_${firstFile.name}`
+    fs.writeFileSync(tempPath, buffer)
+
+    let extractedText = ''
+    const mimeType = firstFile.name.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+    if (mimeType === 'application/pdf') {
+      extractedText = await extractPdfText(tempPath)
+    } else {
+      extractedText = await extractDocxText(tempPath)
+    }
+
+    fs.unlinkSync(tempPath)
+
+    // Extract requirements with AI
+    const reqSystemPrompt = `Eres un experto en análisis de RFPs y sistemas DMS.
+Analiza el siguiente texto y extrae TODOS los requisitos técnicos y funcionales.
+
+Para cada requisito:
+- requirement_text: descripción clara del requisito
+- category: clasificación (Core DMS, Autenticación, Web/Portal, Integración, Workflow, Seguridad, Búsqueda, Reporting, Otros)
+- therefore_coverage: "nativo" (Therefore™ lo tiene), "desarrollo" (hay que desarrollarlo), "integracion" (requiere integración), "no_aplica"
+- effort_level: "bajo" (<2 días), "medio" (2-5 días), "alto" (5-10 días), "muy_alto" (>10 días)
+- priority: 1-10 (10 = crítico, 1 = nice-to-have)
+- notes: observaciones breves
+
+Responde SOLO en JSON válido con este formato:
+{
+  "requirements": [
+    {
+      "requirement_text": "...",
+      "category": "...",
+      "therefore_coverage": "...",
+      "effort_level": "...",
+      "priority": 1-10,
+      "notes": "..."
+    }
+  ]
+}`
+
+    const reqResponse = await callBedrock({
+      model: 'claude-haiku-4-5-20251001',
+      system: reqSystemPrompt,
+      messages: [{ role: 'user', content: `Extrae los requisitos de este RFP:\n\n${extractedText}` }],
+      max_tokens: 4096
+    }, {
+      userId: user.id,
+      module: 'rfp-requirements-extraction'
+    })
+
+    const reqContent = reqResponse.content[0].text
+    let reqParsed
+
+    try {
+      reqParsed = JSON.parse(reqContent)
+    } catch (e) {
+      const jsonMatch = reqContent.match(/```json\s*([\s\S]*?)\s*```/)
+      if (jsonMatch) {
+        reqParsed = JSON.parse(jsonMatch[1])
+      } else {
+        const jsonMatch2 = reqContent.match(/\{[\s\S]*\}/)
+        if (jsonMatch2) {
+          reqParsed = JSON.parse(jsonMatch2[0])
+        } else {
+          throw new Error('No se pudo extraer JSON de la respuesta')
+        }
+      }
+    }
+
+    if (reqParsed.requirements && reqParsed.requirements.length > 0) {
+      const requirementsToInsert = reqParsed.requirements.map(req => ({
+        rfp_id: id,
+        requirement_text: req.requirement_text,
+        category: req.category,
+        therefore_coverage: req.therefore_coverage,
+        effort_level: req.effort_level,
+        priority: req.priority || 5,
+        notes: req.notes || null
+      }))
+
+      await supabase.from('rfp_requirements').insert(requirementsToInsert)
+      console.log(`[RFP ${id}] ${reqParsed.requirements.length} requisitos extraídos`)
+    }
+
+    // Update status
+    await supabase
+      .from('rfp_analyses')
+      .update({ status: 'analizada' })
+      .eq('id', id)
+
+    res.json({ success: true, step: 'requirements', count: reqParsed.requirements?.length || 0 })
+
+  } catch (error) {
+    console.error('Error extracting requirements:', error)
+    res.status(500).json({ error: error.message })
+  }
+})
+
 // ============================================================================
 // RFP SECTIONS (from rfp-sections.js)
-// ============================================================================
+// ============================================================================Human: continue
 
 // PUT /api/rfp-sections/:id
 router.put('/rfp-sections/:id', async (req, res) => {
