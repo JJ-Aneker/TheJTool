@@ -1,7 +1,7 @@
 // Componente de Requisitos Extraídos con IA
 import { useState, useEffect } from 'react'
-import { Card, Table, Button, Tag, Select, Input, Spin, Empty, Modal } from 'antd'
-import { FileSearchOutlined, EditOutlined, CheckCircleOutlined } from '@ant-design/icons'
+import { Card, Table, Tag, Select, Input, Spin, Empty } from 'antd'
+import { FileSearchOutlined } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
 import axios from 'axios'
@@ -9,23 +9,46 @@ import axios from 'axios'
 const CATEGORIES = ['Core DMS', 'Autenticación', 'Web/Portal', 'Integración', 'Workflow', 'Seguridad', 'Búsqueda', 'Reporting', 'Otros']
 
 const COVERAGE_CONFIG = {
-  nativo: { label: 'Nativo', color: 'green', icon: '✓' },
-  desarrollo: { label: 'Desarrollo', color: 'orange', icon: '⚒' },
-  integracion: { label: 'Integración', color: 'blue', icon: '🔗' },
-  no_aplica: { label: 'No Aplica', color: 'default', icon: '—' }
+  nativo: { label: 'Nativo' },
+  desarrollo: { label: 'Desarrollo' },
+  integracion: { label: 'Integración' },
+  no_aplica: { label: 'No aplica' }
+}
+
+function NotesCell({ record, onSave }) {
+  const [value, setValue] = useState(record.notes || '')
+
+  useEffect(() => {
+    setValue(record.notes || '')
+  }, [record.notes])
+
+  const commit = () => {
+    if (value !== (record.notes || '')) onSave(record.id, 'notes', value)
+  }
+
+  return (
+    <Input.TextArea
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={commit}
+      placeholder="Añadir nota"
+      aria-label={`Notas del requisito: ${record.requirement_text}`}
+      size="small"
+      autoSize={{ minRows: 1, maxRows: 3 }}
+    />
+  )
 }
 
 const EFFORT_CONFIG = {
-  bajo: { label: '< 2 días', color: 'green' },
-  medio: { label: '2-5 días', color: 'blue' },
-  alto: { label: '5-10 días', color: 'orange' },
-  muy_alto: { label: '> 10 días', color: 'red' }
+  bajo: { label: '< 2 días' },
+  medio: { label: '2-5 días' },
+  alto: { label: '5-10 días' },
+  muy_alto: { label: '> 10 días' }
 }
 
 export default function RFPRequirements({ rfpId }) {
   const [loading, setLoading] = useState(true)
   const [requirements, setRequirements] = useState([])
-  const [editingKey, setEditingKey] = useState('')
 
   useEffect(() => {
     loadRequirements()
@@ -41,13 +64,15 @@ export default function RFPRequirements({ rfpId }) {
       setRequirements(response.data)
     } catch (error) {
       console.error('Error loading requirements:', error)
+      message.error('No se pudieron cargar los requisitos: ' + (error.response?.data?.error || error.message))
     } finally {
       setLoading(false)
     }
   }
 
-
   const handleUpdate = async (id, field, value) => {
+    const previous = requirements
+    setRequirements(reqs => reqs.map(r => (r.id === id ? { ...r, [field]: value } : r)))
     try {
       const { data: { session } } = await supabase.auth.getSession()
       await axios.put(`/api/rfp-requirements/${id}`, {
@@ -55,13 +80,10 @@ export default function RFPRequirements({ rfpId }) {
       }, {
         headers: { Authorization: `Bearer ${session.access_token}` }
       })
-
-      setRequirements(requirements.map(r =>
-        r.id === id ? { ...r, [field]: value } : r
-      ))
     } catch (error) {
       console.error('Error updating requirement:', error)
-      message.error('Error al actualizar')
+      setRequirements(previous)
+      message.error('No se pudo guardar el cambio: ' + (error.response?.data?.error || error.message))
     }
   }
 
@@ -82,8 +104,7 @@ export default function RFPRequirements({ rfpId }) {
       title: 'Requisito',
       dataIndex: 'requirement_text',
       key: 'requirement_text',
-      width: '35%',
-      ellipsis: true
+      width: 380
     },
     {
       title: 'Categoría',
@@ -96,11 +117,11 @@ export default function RFPRequirements({ rfpId }) {
         <Select
           value={category}
           onChange={(value) => handleUpdate(record.id, 'category', value)}
+          options={CATEGORIES.map(c => ({ value: c, label: c }))}
+          aria-label="Categoría"
           size="small"
           style={{ width: '100%' }}
-        >
-          {CATEGORIES.map(c => <Select.Option key={c} value={c}>{c}</Select.Option>)}
-        </Select>
+        />
       )
     },
     {
@@ -113,73 +134,44 @@ export default function RFPRequirements({ rfpId }) {
         value: k
       })),
       onFilter: (value, record) => record.therefore_coverage === value,
-      render: (coverage, record) => {
-        const config = COVERAGE_CONFIG[coverage] || COVERAGE_CONFIG.nativo
-        return (
-          <Select
-            value={coverage}
-            onChange={(value) => handleUpdate(record.id, 'therefore_coverage', value)}
-            size="small"
-            style={{ width: '100%' }}
-          >
-            {Object.keys(COVERAGE_CONFIG).map(k => {
-              const c = COVERAGE_CONFIG[k]
-              return (
-                <Select.Option key={k} value={k}>
-                  <span>{c.icon} {c.label}</span>
-                </Select.Option>
-              )
-            })}
-          </Select>
-        )
-      }
+      render: (coverage, record) => (
+        <Select
+          value={coverage}
+          onChange={(value) => handleUpdate(record.id, 'therefore_coverage', value)}
+          options={Object.entries(COVERAGE_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
+          aria-label="Cobertura en Therefore™"
+          size="small"
+          style={{ width: '100%' }}
+        />
+      )
     },
     {
       title: 'Esfuerzo',
       dataIndex: 'effort_level',
       key: 'effort_level',
-      width: 120,
+      width: 130,
       filters: Object.keys(EFFORT_CONFIG).map(k => ({
         text: EFFORT_CONFIG[k].label,
         value: k
       })),
       onFilter: (value, record) => record.effort_level === value,
-      render: (effort, record) => {
-        const config = EFFORT_CONFIG[effort] || EFFORT_CONFIG.medio
-        return (
-          <Select
-            value={effort}
-            onChange={(value) => handleUpdate(record.id, 'effort_level', value)}
-            size="small"
-            style={{ width: '100%' }}
-          >
-            {Object.keys(EFFORT_CONFIG).map(k => {
-              const e = EFFORT_CONFIG[k]
-              return (
-                <Select.Option key={k} value={k}>
-                  <Tag color={e.color} style={{ margin: 0 }}>{e.label}</Tag>
-                </Select.Option>
-              )
-            })}
-          </Select>
-        )
-      }
+      render: (effort, record) => (
+        <Select
+          value={effort}
+          onChange={(value) => handleUpdate(record.id, 'effort_level', value)}
+          options={Object.entries(EFFORT_CONFIG).map(([value, e]) => ({ value, label: e.label }))}
+          aria-label="Esfuerzo estimado"
+          size="small"
+          style={{ width: '100%' }}
+        />
+      )
     },
     {
       title: 'Notas',
       dataIndex: 'notes',
       key: 'notes',
-      ellipsis: true,
-      render: (notes, record) => (
-        <Input.TextArea
-          value={notes || ''}
-          onChange={(e) => handleUpdate(record.id, 'notes', e.target.value)}
-          placeholder="Notas..."
-          size="small"
-          autoSize={{ minRows: 1, maxRows: 3 }}
-          onPressEnter={(e) => e.stopPropagation()}
-        />
-      )
+      width: 280,
+      render: (_, record) => <NotesCell record={record} onSave={handleUpdate} />
     }
   ]
 
@@ -196,10 +188,7 @@ export default function RFPRequirements({ rfpId }) {
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <FileSearchOutlined />
-          <span>Requisitos Técnicos</span>
-          {requirements.length > 0 && (
-            <Tag color="blue">{requirements.length} requisitos</Tag>
-          )}
+          <span>Requisitos técnicos</span>
         </div>
       }
     >
@@ -209,46 +198,29 @@ export default function RFPRequirements({ rfpId }) {
         </div>
       ) : requirements.length === 0 ? (
         <Empty
-          description="Los requisitos se extraen automáticamente al analizar el RFP. Si no aparecen, verifica que el análisis se haya completado."
+          description="Esta RFP no tiene requisitos extraídos. Si el análisis falló, usa «Reanalizar» en la lista de RFPs."
           image={Empty.PRESENTED_IMAGE_SIMPLE}
         />
       ) : (
         <>
-          {/* Resumen rápido */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: 12,
-            marginBottom: 16,
-            padding: 12,
-            background: 'var(--bg-hover)',
-            borderRadius: 8
-          }}>
+          <dl className="rfp-req-summary">
             <div>
-              <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--accent-primary)' }}>
-                {summary.total}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Total</div>
+              <dt>Total</dt>
+              <dd>{summary.total}</dd>
             </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 600, color: '#10b981' }}>
-                {summary.nativo}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Nativos</div>
+            <div className="is-success">
+              <dt>Nativos en Therefore™</dt>
+              <dd>{summary.nativo}</dd>
             </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 600, color: '#f59e0b' }}>
-                {summary.desarrollo}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Desarrollo</div>
+            <div className="is-warning">
+              <dt>Requieren desarrollo</dt>
+              <dd>{summary.desarrollo}</dd>
             </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 600, color: '#ef4444' }}>
-                {summary.alto_esfuerzo}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Alto Esfuerzo</div>
+            <div className="is-error">
+              <dt>Esfuerzo alto o muy alto</dt>
+              <dd>{summary.alto_esfuerzo}</dd>
             </div>
-          </div>
+          </dl>
 
           <Table
             columns={columns}

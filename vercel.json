@@ -132,6 +132,14 @@
       "destination": "/api/rfp-api"
     },
     {
+      "source": "/api/rfp-sections/:path*",
+      "destination": "/api/rfp-api"
+    },
+    {
+      "source": "/api/rfp-team",
+      "destination": "/api/rfp-api"
+    },
+    {
       "source": "/((?!api).*)",
       "destination": "/index.html"
     }

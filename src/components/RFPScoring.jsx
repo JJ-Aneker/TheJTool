@@ -1,7 +1,7 @@
 // Componente de Scoring para RFP Analyzer
 import { useState, useEffect } from 'react'
 import { Card, Slider, Button, Input, Progress, Tag, Spin } from 'antd'
-import { TrophyOutlined, SaveOutlined } from '@ant-design/icons'
+import { TrophyOutlined, SaveOutlined, CheckCircleFilled, MinusCircleFilled, CloseCircleFilled } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
 import axios from 'axios'
@@ -9,11 +9,11 @@ import axios from 'axios'
 const { TextArea } = Input
 
 const SCORE_COMPONENTS = [
-  { key: 'viabilidad_tecnica', label: 'Viabilidad Técnica', weight: 0.30, color: '#3b82f6' },
-  { key: 'margen_esperado', label: 'Margen Esperado', weight: 0.25, color: '#10b981' },
-  { key: 'expertise_equipo', label: 'Expertise Equipo', weight: 0.20, color: '#8b5cf6' },
-  { key: 'riesgo_contractual', label: 'Riesgo Contractual', weight: 0.15, color: '#f59e0b' },
-  { key: 'timeline_factible', label: 'Timeline Factible', weight: 0.10, color: '#ec4899' }
+  { key: 'viabilidad_tecnica', label: 'Viabilidad técnica', weight: 0.30 },
+  { key: 'margen_esperado', label: 'Margen esperado', weight: 0.25 },
+  { key: 'expertise_equipo', label: 'Expertise del equipo', weight: 0.20 },
+  { key: 'riesgo_contractual', label: 'Riesgo contractual', weight: 0.15 },
+  { key: 'timeline_factible', label: 'Plazos factibles', weight: 0.10 }
 ]
 
 export default function RFPScoring({ rfpId }) {
@@ -93,9 +93,9 @@ export default function RFPScoring({ rfpId }) {
   }
 
   const getRecommendationConfig = () => {
-    if (recommendation === 'go') return { label: 'GO ✅', color: '#10b981', bgcolor: 'rgba(16, 185, 129, 0.1)' }
-    if (recommendation === 'review') return { label: 'REVIEW 📋', color: '#f59e0b', bgcolor: 'rgba(245, 158, 11, 0.1)' }
-    return { label: 'NO-GO ❌', color: '#ef4444', bgcolor: 'rgba(239, 68, 68, 0.1)' }
+    if (recommendation === 'go') return { label: 'GO', className: 'is-go', icon: <CheckCircleFilled /> }
+    if (recommendation === 'review') return { label: 'Revisar', className: 'is-review', icon: <MinusCircleFilled /> }
+    return { label: 'NO-GO', className: 'is-nogo', icon: <CloseCircleFilled /> }
   }
 
   const recConfig = getRecommendationConfig()
@@ -121,39 +121,17 @@ export default function RFPScoring({ rfpId }) {
         </Button>
       }
     >
-      {/* Score Total y Recomendación */}
-      <div style={{
-        display: 'flex',
-        gap: 24,
-        marginBottom: 24,
-        padding: 16,
-        background: recConfig.bgcolor,
-        border: `2px solid ${recConfig.color}`,
-        borderRadius: 10
-      }}>
-        <div style={{ flex: 1, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, fontWeight: 700, color: recConfig.color }}>
-            {totalScore}
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Puntuación Total / 100
-          </div>
+      <div className={`rfp-score-verdict ${recConfig.className}`} role="status" aria-live="polite">
+        <div className="rfp-score-total">
+          <strong>{totalScore}</strong>
+          <span>Puntuación total sobre 100</span>
         </div>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-          <div style={{
-            fontSize: 24,
-            fontWeight: 600,
-            color: recConfig.color,
-            marginBottom: 8
-          }}>
-            {recConfig.label}
-          </div>
-          <Progress
-            percent={totalScore}
-            strokeColor={recConfig.color}
-            showInfo={false}
-            style={{ width: '100%' }}
-          />
+        <div className="rfp-score-label">
+          <strong>
+            <span aria-hidden="true">{recConfig.icon}</span>
+            Recomendación: {recConfig.label}
+          </strong>
+          <Progress percent={totalScore} showInfo={false} aria-hidden="true" />
         </div>
       </div>
 
@@ -173,11 +151,7 @@ export default function RFPScoring({ rfpId }) {
                   {(comp.weight * 100)}% peso
                 </Tag>
               </div>
-              <span style={{
-                fontSize: 16,
-                fontWeight: 600,
-                color: comp.color
-              }}>
+              <span className="rfp-score-value">
                 {scores[comp.key]}
               </span>
             </div>
@@ -186,8 +160,7 @@ export default function RFPScoring({ rfpId }) {
               max={100}
               value={scores[comp.key]}
               onChange={(value) => setScores({ ...scores, [comp.key]: value })}
-              trackStyle={{ background: comp.color }}
-              handleStyle={{ borderColor: comp.color }}
+              ariaLabelForHandle={comp.label}
               tooltip={{
                 formatter: (value) => `${value} pts`
               }}
@@ -201,10 +174,11 @@ export default function RFPScoring({ rfpId }) {
 
       {/* Notas */}
       <div style={{ marginTop: 20 }}>
-        <label style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 6 }}>
+        <label htmlFor="rfp-score-notes" style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 6 }}>
           Notas del Análisis
         </label>
         <TextArea
+          id="rfp-score-notes"
           rows={3}
           value={scores.notes}
           onChange={e => setScores({ ...scores, notes: e.target.value })}

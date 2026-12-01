@@ -616,6 +616,44 @@ Responde SOLO en JSON válido con este formato:
 // RFP SECTIONS (from rfp-sections.js)
 // ============================================================================Human: continue
 
+// GET /api/rfp-team - approved users that can be assigned to work sections
+router.get('/rfp-team', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization
+    if (!authHeader) {
+      return res.status(401).json({ error: 'No autorizado' })
+    }
+
+    const token = authHeader.replace('Bearer ', '')
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token)
+
+    if (userError || !user) {
+      return res.status(401).json({ error: 'Token inválido' })
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('user_id, name, surname, email')
+      .eq('approved', true)
+
+    if (error) {
+      return res.status(500).json({ error: error.message })
+    }
+
+    const team = data
+      .map(p => ({
+        user_id: p.user_id,
+        name: [p.name, p.surname].filter(Boolean).join(' ').trim() || p.email
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+
+    res.json(team)
+  } catch (error) {
+    console.error('Error fetching team:', error)
+    res.status(500).json({ error: error.message })
+  }
+})
+
 // PUT /api/rfp-sections/:id
 router.put('/rfp-sections/:id', async (req, res) => {
   try {

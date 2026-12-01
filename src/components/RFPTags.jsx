@@ -1,20 +1,20 @@
 // Componente de Tags para RFP Analyzer
 import { useState, useEffect } from 'react'
 import { Tag, Select, Popover, Button, Input, ColorPicker, message as antdMessage } from 'antd'
-import { PlusOutlined, TagOutlined } from '@ant-design/icons'
+import { PlusOutlined, TagOutlined, CheckOutlined } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
 import axios from 'axios'
 
 const TAG_COLORS = [
-  { name: 'Blue', value: 'blue' },
-  { name: 'Purple', value: 'purple' },
-  { name: 'Green', value: 'green' },
-  { name: 'Orange', value: 'orange' },
-  { name: 'Red', value: 'red' },
-  { name: 'Pink', value: 'pink' },
-  { name: 'Cyan', value: 'cyan' },
-  { name: 'Gold', value: 'gold' }
+  { name: 'Azul', value: 'blue' },
+  { name: 'Morado', value: 'purple' },
+  { name: 'Verde', value: 'green' },
+  { name: 'Naranja', value: 'orange' },
+  { name: 'Rojo', value: 'red' },
+  { name: 'Rosa', value: 'pink' },
+  { name: 'Cian', value: 'cyan' },
+  { name: 'Dorado', value: 'gold' }
 ]
 
 export default function RFPTags({ rfpId, currentTags = [], onTagsChange }) {
@@ -117,25 +117,29 @@ export default function RFPTags({ rfpId, currentTags = [], onTagsChange }) {
     <div style={{ width: 280 }}>
       <Input
         placeholder="Nombre del tag"
+        aria-label="Nombre del tag"
         value={newTagName}
         onChange={e => setNewTagName(e.target.value)}
         onPressEnter={handleCreateTag}
         style={{ marginBottom: 8 }}
       />
-      <div style={{ marginBottom: 8 }}>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginRight: 8 }}>Color:</span>
+      <div className="rfp-tag-swatches" role="radiogroup" aria-labelledby="rfp-tag-color-label">
+        <span id="rfp-tag-color-label" className="rfp-tag-swatches-label">Color:</span>
         {TAG_COLORS.map(c => (
-          <Tag
+          <button
             key={c.value}
-            color={c.value}
-            style={{
-              cursor: 'pointer',
-              border: newTagColor === c.value ? '2px solid var(--accent-primary)' : 'none'
-            }}
+            type="button"
+            role="radio"
+            aria-checked={newTagColor === c.value}
+            aria-label={c.name}
+            title={c.name}
+            className="rfp-tag-swatch"
             onClick={() => setNewTagColor(c.value)}
           >
-            {newTagColor === c.value ? '✓' : ' '}
-          </Tag>
+            <Tag color={c.value} aria-hidden="true">
+              {newTagColor === c.value ? <CheckOutlined /> : null}
+            </Tag>
+          </button>
         ))}
       </div>
       <Button
