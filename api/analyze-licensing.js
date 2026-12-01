@@ -128,7 +128,7 @@ export default async function handler(req, res) {
     const startTime = Date.now()
 
     const response = await callBedrock({
-      model: process.env.EFORM_AI_MODEL_ID || 'anthropic.claude-sonnet-4-5-v2:0',
+      model: process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5',
       max_tokens: 4000,
       temperature: 0.3, // Más conservador para contenido profesional
       system: 'Eres un consultor senior de soluciones Therefore™ especializado en propuestas de licenciamiento. Generas contenido profesional, específico al cliente y orientado al valor de negocio.',
@@ -167,7 +167,7 @@ export default async function handler(req, res) {
       generatedContent,
       metadata: {
         generatedAt: new Date().toISOString(),
-        model: process.env.EFORM_AI_MODEL_ID || 'anthropic.claude-sonnet-4-5-v2:0',
+        model: process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5',
         duration,
         tokensEstimated: Math.ceil(prompt.length / 4) + Math.ceil(rawText.length / 4)
       }

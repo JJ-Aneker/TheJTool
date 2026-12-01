@@ -66,7 +66,7 @@ export default function QuestionnaireManager() {
   const [fileList, setFileList] = useState([]);
 
   // Backend URL
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002';
+  const API_URL = import.meta.env.VITE_API_URL || '';
 
   // Cargar formularios al montar el componente
   useEffect(() => {

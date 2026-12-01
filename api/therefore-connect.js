@@ -82,10 +82,21 @@ export default async function handler(req, res) {
       ...(tenantName ? { TenantName: tenantName } : {})
     }
 
+    const badCredentials = () => res.status(400).json({
+      code: 'BAD_CREDENTIALS',
+      error: `Usuario o contraseña incorrectos para «${usuario}». Actualízalos en Instancias.`
+    })
+    const readWsError = async (r) => (await r.clone().json().catch(() => null))?.WSError
+
     let resp
     try {
       resp = await requestToken(baseUrl, headers, true)
-      if (!resp.ok && resp.status === 500) resp = await requestToken(baseUrl, headers, false)
+      if (!resp.ok && resp.status === 500) {
+        // Therefore responde 500 con WSError "InvalidLogin" si fallan las credenciales:
+        // en ese caso no se reintenta, porque el reintento sin cuerpo oculta el motivo
+        if ((await readWsError(resp))?.ErrorCodeString === 'InvalidLogin') return badCredentials()
+        resp = await requestToken(baseUrl, headers, false)
+      }
     } catch (netErr) {
       // Red no alcanzable desde el servidor (on-premise interno, DNS, timeout…)
       return res.status(502).json({ code: 'UNREACHABLE', error: 'El servidor no puede llegar a la instancia' })
@@ -95,7 +106,14 @@ export default async function handler(req, res) {
       return res.status(400).json({ code: 'BAD_CREDENTIALS', error: 'Credenciales inválidas. Revisa el usuario y la contraseña de la instancia.' })
     }
     if (!resp.ok) {
-      return res.status(502).json({ error: `La instancia respondió con error ${resp.status}` })
+      const wsError = await readWsError(resp)
+      if (wsError?.ErrorCodeString === 'InvalidLogin') return badCredentials()
+      const detail = wsError?.ErrorMessage?.trim()
+      return res.status(502).json({
+        error: detail
+          ? `La instancia respondió con error ${resp.status}: ${detail}`
+          : `La instancia respondió con error ${resp.status}`
+      })
     }
 
     const data = await resp.json().catch(() => ({}))

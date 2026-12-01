@@ -1,7 +1,7 @@
 // Dashboard Service - Fetch real data for Home view
 import { supabase } from '../config/supabaseClient'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+const API_URL = import.meta.env.VITE_API_URL || ''
 
 /**
  * Get dashboard statistics for hero section

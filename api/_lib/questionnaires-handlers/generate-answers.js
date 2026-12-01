@@ -54,7 +54,7 @@ async function generateAnswer(pregunta, contexto) {
     const prompt = buildEnrichedPrompt(pregunta, contexto);
 
     const response = await callBedrock({
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-5',
       messages: [{
         role: 'user',
         content: prompt

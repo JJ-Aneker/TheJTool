@@ -85,10 +85,10 @@ async function handleStatus(req, res) {
           models: ['Claude Opus 4.7']
         },
         {
-          name: 'EU Anthropic Claude Sonnet 4.5',
-          id: 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0',
+          name: 'EU Anthropic Claude Sonnet 5.5',
+          id: 'eu.anthropic.claude-sonnet-5-5',
           regions: ['eu-north-1', 'eu-west-3', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-central-1'],
-          models: ['Claude Sonnet 4.5']
+          models: ['Claude Sonnet 5.5']
         }
       ]
     })

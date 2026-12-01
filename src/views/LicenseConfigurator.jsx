@@ -471,7 +471,7 @@ export default function LicenseConfigurator() {
       setProcesandoSolicitud(true)
       antMessage.loading({ content: 'Interpretando solicitud...', key: 'parse', duration: 0 })
 
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+      const API_URL = import.meta.env.VITE_API_URL || ''
       const response = await fetch(`${API_URL}/api/parse-licensing-request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -721,7 +721,7 @@ export default function LicenseConfigurator() {
 
       console.log('[LicenseConfigurator] Llamando a analyze-licensing...')
 
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+      const API_URL = import.meta.env.VITE_API_URL || ''
       const analyzeResponse = await fetch(`${API_URL}/api/analyze-licensing`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

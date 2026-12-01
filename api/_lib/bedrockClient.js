@@ -27,22 +27,36 @@ function getSupabaseClient() {
   return supabase
 }
 
+const SONNET_CURRENT = 'eu.anthropic.claude-sonnet-5-5'
+
 const MODEL_ID_MAP = {
+  'claude-opus-5-5': 'eu.anthropic.claude-opus-5-5',
   'claude-opus-4-7': 'eu.anthropic.claude-opus-4-7',
   'claude-opus-4-6': 'eu.anthropic.claude-opus-4-6-v1',
   'claude-opus-4-5': 'eu.anthropic.claude-opus-4-5-20251101-v1:0',
+  'claude-sonnet-5-5': SONNET_CURRENT,
+  'claude-sonnet-4-6': 'eu.anthropic.claude-sonnet-4-6',
+  'claude-haiku-5-5': 'eu.anthropic.claude-haiku-5-5',
   'claude-haiku-4-5-20251001': 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
-  'claude-sonnet-4-20250514': 'eu.anthropic.claude-sonnet-4-20250514-v1:0',
-  'claude-sonnet-4-5': 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0'
+  // Retirados o bloqueados en Bedrock (Legacy / end of life): se redirigen al Sonnet actual.
+  // Cubre también valores antiguos de EFORM_AI_MODEL_ID en .env y en Vercel.
+  'claude-sonnet-4-5': SONNET_CURRENT,
+  'claude-sonnet-4-20250514': SONNET_CURRENT,
+  'anthropic.claude-sonnet-4-5-v2:0': SONNET_CURRENT,
+  'eu.anthropic.claude-sonnet-4-5-20250929-v1:0': SONNET_CURRENT,
+  'eu.anthropic.claude-sonnet-4-20250514-v1:0': SONNET_CURRENT
 }
 
+// USD por millón de tokens, precios de lista de Anthropic: Bedrock puede facturar distinto
 const PRICING_BEDROCK = {
-  'eu.anthropic.claude-opus-4-7': { input: 15.00, output: 75.00 },
-  'eu.anthropic.claude-opus-4-6-v1': { input: 15.00, output: 75.00 },
-  'eu.anthropic.claude-opus-4-5-20251101-v1:0': { input: 15.00, output: 75.00 },
-  'eu.anthropic.claude-haiku-4-5-20251001-v1:0': { input: 0.80, output: 4.00 },
-  'eu.anthropic.claude-sonnet-4-20250514-v1:0': { input: 3.00, output: 15.00 },
-  'eu.anthropic.claude-sonnet-4-5-20250929-v1:0': { input: 3.00, output: 15.00 }
+  'eu.anthropic.claude-opus-5-5': { input: 4.00, output: 20.00 },
+  'eu.anthropic.claude-opus-4-7': { input: 5.00, output: 25.00 },
+  'eu.anthropic.claude-opus-4-6-v1': { input: 5.00, output: 25.00 },
+  'eu.anthropic.claude-opus-4-5-20251101-v1:0': { input: 5.00, output: 25.00 },
+  'eu.anthropic.claude-sonnet-5-5': { input: 2.00, output: 10.00 },
+  'eu.anthropic.claude-sonnet-4-6': { input: 3.00, output: 15.00 },
+  'eu.anthropic.claude-haiku-5-5': { input: 0.10, output: 0.50 },
+  'eu.anthropic.claude-haiku-4-5-20251001-v1:0': { input: 1.00, output: 5.00 }
 }
 
 function calcCostBedrock(modelId, inputTokens, outputTokens) {
@@ -113,7 +127,11 @@ export async function callBedrock(params, options = {}) {
   const command = new ConverseCommand(converseInput)
   const response = await client.send(command)
 
-  const outputText = response.output?.message?.content?.[0]?.text ?? ''
+  // Los modelos con razonamiento pueden devolver un bloque reasoningContent antes del texto
+  const outputText = (response.output?.message?.content || [])
+    .filter(block => typeof block.text === 'string')
+    .map(block => block.text)
+    .join('')
   const inputTokens = response.usage?.inputTokens ?? 0
   const outputTokens = response.usage?.outputTokens ?? 0
   const cost = calcCostBedrock(modelId, inputTokens, outputTokens)

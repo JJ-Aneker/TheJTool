@@ -140,6 +140,22 @@
       "destination": "/api/rfp-api"
     },
     {
+      "source": "/api/admin/:path*",
+      "destination": "/api/admin-routes"
+    },
+    {
+      "source": "/api/dashboard/:path*",
+      "destination": "/api/dashboard-routes"
+    },
+    {
+      "source": "/api/verticales/:id",
+      "destination": "/api/verticales?id=:id"
+    },
+    {
+      "source": "/api/questionnaires/:path*",
+      "destination": "/api/questionnaires"
+    },
+    {
       "source": "/((?!api).*)",
       "destination": "/index.html"
     }

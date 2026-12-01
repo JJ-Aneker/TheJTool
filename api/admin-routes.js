@@ -1,5 +1,6 @@
 // Admin routes - User management with Supabase Admin API
 import express from 'express'
+import { routerHandler } from './_lib/routerHandler.js'
 import { createClient } from '@supabase/supabase-js'
 
 const router = express.Router()
@@ -327,4 +328,4 @@ router.get('/storage/covers/:userId', async (req, res) => {
   }
 })
 
-export default router
+export default routerHandler(router, '/api/admin')

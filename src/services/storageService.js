@@ -16,7 +16,7 @@ export const storageService = {
    */
   async uploadDocument(file, userId) {
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+      const API_URL = import.meta.env.VITE_API_URL || ''
 
       // 1. Get a signed upload URL from backend (bypasses RLS INSERT policy)
       const sigRes = await fetch(`${API_URL}/api/admin/storage/signed-upload-url`, {

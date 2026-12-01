@@ -19,6 +19,8 @@ import deleteHandler from './_lib/questionnaires-handlers/delete.js'
 export default async function handler(req, res) {
   const action = req.query.action || ''
   const id = req.query.id
+  // Los handlers leen el id de req.params (forma de server.js)
+  req.params = { ...(req.params || {}), ...(id ? { id } : {}) }
 
   // Para compatibilidad con rutas viejas: /api/questionnaires/:id/status
   // se puede detectar si viene de una ruta legacy
@@ -28,6 +30,7 @@ export default async function handler(req, res) {
     // Ruta legacy: /api/questionnaires/:id/status
     req.query.id = legacyMatch[1]
     req.query.action = legacyMatch[2]
+    req.params = { ...req.params, id: legacyMatch[1] }
 
     switch (legacyMatch[2]) {
       case 'status':

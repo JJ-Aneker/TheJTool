@@ -142,7 +142,7 @@ export default async function handler(req, res) {
     const startTime = Date.now()
 
     const response = await callBedrock({
-      model: process.env.EFORM_AI_MODEL_ID || 'anthropic.claude-sonnet-4-5-v2:0',
+      model: process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5',
       max_tokens: 2000,
       temperature: 0.1, // Muy conservador para parsing preciso
       system: 'Eres un parser especializado en extraer información estructurada de solicitudes de cotización. Devuelves SOLO JSON válido, sin markdown ni explicaciones.',

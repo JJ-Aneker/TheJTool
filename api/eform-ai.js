@@ -93,7 +93,7 @@ async function handlePropose(req, res, user) {
   })
 
   const userMessage = buildProposeUserMessage({ request, answers })
-  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
   const response = await callBedrock({
     model: modelId,
@@ -150,7 +150,7 @@ async function handleGenerate(req, res, user) {
   })
 
   const userMessage = buildGenerateUserMessage({ detailedPrompt, formName, formId })
-  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
   let response = await callBedrock({
     model: modelId,
@@ -241,7 +241,7 @@ async function handleRefine(req, res, user) {
     instruction
   })
 
-  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
   const response = await callBedrock({
     model: modelId,

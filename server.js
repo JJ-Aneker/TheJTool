@@ -29,6 +29,7 @@ import questionnaireStatusHandler from './api/_lib/questionnaires-handlers/statu
 import questionnaireGenerateAnswersHandler from './api/_lib/questionnaires-handlers/generate-answers.js';
 import questionnaireDownloadExcelHandler from './api/_lib/questionnaires-handlers/download-excel.js';
 import questionnaireDeleteHandler from './api/_lib/questionnaires-handlers/delete.js';
+import questionnairesHandler from './api/questionnaires.js';
 import rfpApiRouter from './api/rfp-api.js';
 
 const app = express();
@@ -147,6 +148,8 @@ app.get('/api/questionnaires/:id/status', questionnaireStatusHandler);
 app.post('/api/questionnaires/:id/generate-answers', questionnaireGenerateAnswersHandler);
 app.get('/api/questionnaires/:id/download-excel', questionnaireDownloadExcelHandler);
 app.delete('/api/questionnaires/:id', questionnaireDeleteHandler);
+// Forma que usa el frontend (y Vercel): /api/questionnaires?action=...&id=...
+app.all('/api/questionnaires', questionnairesHandler);
 
 // RFP Analyzer routes (análisis automático de RFPs con IA - consolidated)
 app.use('/api', rfpApiRouter);

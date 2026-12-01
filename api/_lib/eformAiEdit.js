@@ -29,7 +29,7 @@ export async function editEformComponents({
 
   const systemPrompt = buildGenerateSystemPrompt({ environment, tenant, serverUrl, blocks: [], categoryFields })
   const userMessage = buildRefineUserMessage({ components, instruction: String(instruction).trim() })
-  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+  const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
   const response = await callBedrock({
     model: modelId,

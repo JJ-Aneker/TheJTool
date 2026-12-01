@@ -151,7 +151,7 @@ router.post('/propose', async (req, res) => {
     })
 
     const userMessage = buildProposeUserMessage({ request, answers })
-    const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+    const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
     const response = await callBedrock({
       model: modelId,
@@ -213,7 +213,7 @@ router.post('/generate', async (req, res) => {
     })
 
     const userMessage = buildGenerateUserMessage({ detailedPrompt, formName, formId })
-    const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+    const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
     let response = await callBedrock({
       model: modelId,
@@ -309,7 +309,7 @@ router.post('/refine', async (req, res) => {
       instruction
     })
 
-    const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-4-5'
+    const modelId = process.env.EFORM_AI_MODEL_ID || 'claude-sonnet-5-5'
 
     const response = await callBedrock({
       model: modelId,

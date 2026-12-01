@@ -1,5 +1,5 @@
 // Admin Service - User management functions
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+const API_URL = import.meta.env.VITE_API_URL || ''
 
 /**
  * Activate user's email manually (confirm in Supabase Auth)

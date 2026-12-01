@@ -1,5 +1,6 @@
 // Dashboard API endpoints - Real data for Home view
 import express from 'express'
+import { routerHandler } from './_lib/routerHandler.js'
 import { createClient } from '@supabase/supabase-js'
 
 const router = express.Router()
@@ -314,4 +315,4 @@ router.get('/performance-metrics', async (req, res) => {
   }
 })
 
-export default router
+export default routerHandler(router, '/api/dashboard')
