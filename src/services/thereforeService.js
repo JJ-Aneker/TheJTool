@@ -293,8 +293,11 @@ class ThereforeService {
         body: '{}'
       })
 
-      // If 500 error, try without body
-      if (!resp.ok && resp.status === 500) {
+      // If 500 error, try without body — except for InvalidLogin: retrying with wrong
+      // credentials only adds failed logins and can lock the account in Therefore™
+      const invalidLogin = !resp.ok && resp.status === 500 &&
+        /InvalidLogin/.test(await resp.clone().text().catch(() => ''))
+      if (!resp.ok && resp.status === 500 && !invalidLogin) {
         resp = await fetch(url + '/GetConnectionToken', {
           method: 'POST',
           headers: basicHeaders
@@ -303,13 +306,13 @@ class ThereforeService {
 
       if (!resp.ok) {
         let errorMsg = `HTTP ${resp.status}`
-        if (resp.status === 401) {
-          errorMsg = 'Credenciales inválidas'
+        if (resp.status === 401 || invalidLogin) {
+          errorMsg = 'Usuario o contraseña incorrectos (InvalidLogin). Si son correctos, el usuario puede estar bloqueado temporalmente en Therefore™ por intentos fallidos.'
         } else if (resp.status === 500) {
           try {
             const errorText = await resp.text()
             const errorData = JSON.parse(errorText)
-            errorMsg = errorData.message || errorData.error || `Servidor error: ${resp.status}`
+            errorMsg = errorData.WSError?.ErrorMessage?.trim() || errorData.message || errorData.error || `Servidor error: ${resp.status}`
           } catch {
             errorMsg = 'Error del servidor Therefore (500). Verifica credenciales, URL y parámetros enviados'
           }

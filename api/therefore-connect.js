@@ -116,7 +116,7 @@ export default async function handler(req, res) {
 
     const badCredentials = () => res.status(400).json({
       code: 'BAD_CREDENTIALS',
-      error: `Usuario o contraseña incorrectos para «${usuario}». Actualízalos en Instancias.`
+      error: `Therefore™ rechaza el usuario o la contraseña de «${usuario}» (InvalidLogin). Si son correctos, el usuario puede estar bloqueado temporalmente por intentos fallidos: espera unos minutos y vuelve a probar.`
     })
     const readWsError = async (r) => (await r.clone().json().catch(() => null))?.WSError
 

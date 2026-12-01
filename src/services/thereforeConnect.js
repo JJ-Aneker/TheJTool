@@ -70,7 +70,7 @@ export async function testConnection({ tenantId, credentials } = {}) {
     return {
       ok: false,
       error: /InvalidLogin|Invalid user name or password|0xC000001B/i.test(msg)
-        ? 'Usuario o contraseña incorrectos.'
+        ? 'Therefore™ rechaza el usuario o la contraseña. Si son correctos, el usuario puede estar bloqueado temporalmente por intentos fallidos.'
         : `No se pudo conectar desde el navegador: ${msg}`
     }
   }
