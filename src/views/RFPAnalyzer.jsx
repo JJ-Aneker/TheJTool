@@ -1,13 +1,16 @@
 // src/views/RFPAnalyzer.jsx
 // Análisis automático de RFPs con IA para decisión go/no-go
-import { useState, useEffect } from 'react'
-import { Upload, Card, Tag, Button, Timeline, Select, Input, Table, Spin, Dropdown, Empty, Progress, Tabs, Modal, Segmented } from 'antd'
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  InboxOutlined, FileTextOutlined, CheckCircleOutlined, ClockCircleOutlined,
-  ExclamationCircleOutlined, PlusOutlined, ArrowLeftOutlined, FileWordOutlined,
-  DeleteOutlined, TrophyOutlined, MoreOutlined, UnorderedListOutlined,
-  WarningOutlined, TeamOutlined, LoadingOutlined, ReloadOutlined, DownOutlined,
-  CheckCircleFilled, MinusCircleFilled, CloseCircleFilled, SearchOutlined, EditOutlined
+  Upload, Card, Tag, Button, Timeline, Select, Input, Table, Spin, Dropdown, Empty, Progress,
+  Tabs, Modal, Segmented, Checkbox, Alert, notification
+} from 'antd'
+import {
+  InboxOutlined, FileTextOutlined, PlusOutlined, ArrowLeftOutlined, FileWordOutlined,
+  DeleteOutlined, TrophyOutlined, MoreOutlined, UnorderedListOutlined, WarningOutlined,
+  TeamOutlined, LoadingOutlined, ReloadOutlined, CheckCircleFilled, MinusCircleFilled,
+  CloseCircleFilled, SearchOutlined, EditOutlined, ContainerOutlined, RollbackOutlined
 } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
@@ -18,14 +21,6 @@ import RFPRequirements from '../components/RFPRequirements'
 import '../styles/rfp-analyzer.css'
 
 const { Dragger } = Upload
-
-const STATUS_CONFIG = {
-  nueva: { label: 'Nueva', color: 'blue', icon: <FileTextOutlined /> },
-  analizada: { label: 'Analizada', color: 'green', icon: <CheckCircleOutlined /> },
-  revisada: { label: 'Revisada', color: 'purple', icon: <CheckCircleOutlined /> },
-  en_decision: { label: 'En decisión', color: 'orange', icon: <ClockCircleOutlined /> },
-  archivada: { label: 'Archivada', color: 'default', icon: <ExclamationCircleOutlined /> }
-}
 
 const VIABILITY_CONFIG = {
   alta: { label: 'Alta', tag: 'success', icon: <CheckCircleFilled /> },
@@ -42,8 +37,8 @@ const SECTION_STATUS = [
 ]
 
 const ANALYSIS_STEPS = {
-  viability: { label: 'Paso 2 de 3 · Extrayendo texto y analizando viabilidad', percent: 33 },
-  requirements: { label: 'Paso 3 de 3 · Extrayendo requisitos', percent: 66 }
+  viability: { label: 'Paso 1 de 2 · Leyendo el pliego y evaluando la viabilidad', percent: 25 },
+  requirements: { label: 'Paso 2 de 2 · Extrayendo requisitos', percent: 70 }
 }
 
 const DECISION_CONFIG = {
@@ -52,22 +47,64 @@ const DECISION_CONFIG = {
   'no-go': { label: 'No-go', tag: 'error', icon: <CloseCircleFilled /> }
 }
 
+const SCORE_RECOMMENDATION = { go: 'Go', review: 'Revisar', no_go: 'No-go' }
+
 const SEVERITY_CONFIG = {
   high: { label: 'Alto', tag: 'error', color: 'red', order: 0 },
   medium: { label: 'Medio', tag: 'warning', color: 'orange', order: 1 },
   low: { label: 'Bajo', tag: 'default', color: 'gray', order: 2 }
 }
 
-const EMPTY_FILTERS = { viability: undefined, status: undefined, search: '' }
+const EMPTY_FILTERS = { viability: undefined, decision: undefined, search: '', showArchived: false }
+
+const RUNNING_KEY = 'rfp-analysis-running'
+const RESUME_WINDOW_MS = 15 * 60 * 1000
+
+const readRunning = () => {
+  try { return JSON.parse(localStorage.getItem(RUNNING_KEY)) || {} } catch { return {} }
+}
+
+const writeRunning = (value) => {
+  try { localStorage.setItem(RUNNING_KEY, JSON.stringify(value)) } catch { /* sin persistencia */ }
+}
+
+const isArchived = (rfp) => rfp.status === 'archivada'
 
 const formatDate = (date, opts = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   new Date(date).toLocaleDateString('es-ES', opts)
 
-function DeadlineTag({ date }) {
+const formatElapsed = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+const daysUntil = (date) => {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(date)
+  target.setHours(0, 0, 0, 0)
+  return Math.round((target - today) / (1000 * 60 * 60 * 24))
+}
+
+function DeadlineTag({ date, loud = false }) {
   const days = daysUntil(date)
-  if (days < 0) return <Tag color="default">Vencida</Tag>
+  if (days < 0) return <Tag color={loud ? 'error' : 'default'}>{loud ? 'Vencida sin decisión' : 'Vencida'}</Tag>
   if (days === 0) return <Tag color="error">Hoy</Tag>
   return <Tag color={days <= 7 ? 'error' : 'processing'}>{days === 1 ? 'Queda 1 día' : `Quedan ${days} días`}</Tag>
+}
+
+function AnalysisProgress({ info, now }) {
+  return (
+    <div className="rfp-row-progress" role="status" aria-live="polite">
+      <span className="rfp-row-progress-label">
+        <LoadingOutlined aria-hidden="true" /> {ANALYSIS_STEPS[info.step].label}
+      </span>
+      <Progress percent={ANALYSIS_STEPS[info.step].percent} size="small" showInfo={false} />
+      <span className="rfp-row-progress-time">
+        {formatElapsed(now - info.startedAt)} transcurridos · suele tardar entre 1 y 2 minutos
+      </span>
+    </div>
+  )
 }
 
 const apiError = (error, fallback) => {
@@ -81,16 +118,30 @@ const authHeaders = async () => {
   return { Authorization: `Bearer ${session.access_token}` }
 }
 
-const daysUntil = (date) => {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const target = new Date(date)
-  target.setHours(0, 0, 0, 0)
-  return Math.round((target - today) / (1000 * 60 * 60 * 24))
+// Recomendación combinada: manda la puntuación del equipo; si no hay, la viabilidad de la IA
+const suggestDecision = (rfp) => {
+  const rec = rfp.scoring?.score_total != null ? rfp.scoring.recommendation : null
+  if (rec === 'go') return 'go'
+  if (rec === 'no_go') return 'no-go'
+  if (rec === 'review') return null
+  if (rfp.viability === 'alta') return 'go'
+  if (rfp.viability === 'baja') return 'no-go'
+  return null
+}
+
+const contradictsEvidence = (rfp, decision) => {
+  const rec = rfp.scoring?.score_total != null ? rfp.scoring.recommendation : null
+  if (decision === 'go') return rfp.viability === 'baja' || rec === 'no_go'
+  if (decision === 'no-go') return rfp.viability === 'alta' || rec === 'go'
+  return false
 }
 
 export default function RFPAnalyzer() {
+  const navigate = useNavigate()
+  const { id: routeId } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [modal, modalContextHolder] = Modal.useModal()
+  const [notify, notifyContextHolder] = notification.useNotification()
   const [rfps, setRfps] = useState([])
   const [currentRfp, setCurrentRfp] = useState(null)
   const [currentTags, setCurrentTags] = useState([])
@@ -98,6 +149,7 @@ export default function RFPAnalyzer() {
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [analysisSteps, setAnalysisSteps] = useState({})
+  const [now, setNow] = useState(Date.now())
   const [generating, setGenerating] = useState(null)
   const [fileList, setFileList] = useState([])
   const [rfpName, setRfpName] = useState('')
@@ -107,12 +159,47 @@ export default function RFPAnalyzer() {
   const [decisionDraft, setDecisionDraft] = useState(null)
   const [showReason, setShowReason] = useState(false)
   const [bulk, setBulk] = useState({ area: undefined, user: undefined })
-  const [activeTab, setActiveTab] = useState('overview')
+  const currentRfpId = useRef(null)
+  const resumed = useRef(false)
+  currentRfpId.current = currentRfp?.id || null
+
+  const activeTab = searchParams.get('tab') || 'overview'
+  const setActiveTab = (key) => setSearchParams(key === 'overview' ? {} : { tab: key }, { replace: true })
+  const openRfp = (id) => navigate(`/rfp-analyzer/${id}`)
 
   useEffect(() => {
     loadRfps()
     loadTeam()
   }, [])
+
+  useEffect(() => {
+    if (resumed.current) return
+    resumed.current = true
+    const running = readRunning()
+    const fresh = Object.entries(running).filter(([, info]) => Date.now() - info.startedAt < RESUME_WINDOW_MS)
+    writeRunning(Object.fromEntries(fresh))
+    fresh.forEach(([id, info]) => {
+      message.info(`Retomando el análisis de «${info.name}»`)
+      runAnalysis(id, info.name, { from: info.step, startedAt: info.startedAt })
+    })
+  }, [])
+
+  useEffect(() => {
+    if (routeId) {
+      if (currentRfpId.current !== routeId) loadRfpDetail(routeId)
+    } else {
+      setCurrentRfp(null)
+      setShowReason(false)
+      setDecisionDraft(null)
+    }
+  }, [routeId])
+
+  const analyzing = Object.keys(analysisSteps).length > 0
+  useEffect(() => {
+    if (!analyzing) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [analyzing])
 
   const loadRfps = async () => {
     try {
@@ -140,32 +227,60 @@ export default function RFPAnalyzer() {
     }
   }
 
-  const setStep = (rfpId, step) => {
+  const markStep = (rfpId, info) => {
     setAnalysisSteps(prev => {
       const next = { ...prev }
-      if (step) next[rfpId] = step
+      if (info) next[rfpId] = info
       else delete next[rfpId]
       return next
     })
+    const running = readRunning()
+    if (info) running[rfpId] = info
+    else delete running[rfpId]
+    writeRunning(running)
   }
 
-  const runAnalysis = async (rfpId, rfpLabel) => {
+  const runAnalysis = async (rfpId, rfpLabel, { from = 'viability', startedAt = Date.now() } = {}) => {
+    const key = `analysis-${rfpId}`
     try {
       const headers = await authHeaders()
 
-      setStep(rfpId, 'viability')
-      await axios.post(`/api/analyze-rfp/${rfpId}/process`, {}, { headers, timeout: 290000 })
+      if (from === 'viability') {
+        markStep(rfpId, { step: 'viability', startedAt, name: rfpLabel })
+        await axios.post(`/api/analyze-rfp/${rfpId}/process`, {}, { headers, timeout: 290000 })
+      }
 
-      setStep(rfpId, 'requirements')
+      markStep(rfpId, { step: 'requirements', startedAt, name: rfpLabel })
       await axios.post(`/api/analyze-rfp/${rfpId}/process-requirements`, {}, { headers, timeout: 290000 })
 
-      message.success(`Análisis de «${rfpLabel}» completado`)
+      notify.success({
+        key,
+        message: `Análisis de «${rfpLabel}» completado`,
+        description: `Viabilidad, requisitos y reparto listos para revisar (${formatElapsed(Date.now() - startedAt)}).`,
+        duration: 10,
+        actions: (
+          <Button type="primary" size="small" onClick={() => { notify.destroy(key); openRfp(rfpId) }}>
+            Abrir
+          </Button>
+        )
+      })
     } catch (error) {
       console.error('Error analyzing RFP:', error)
-      message.error(apiError(error, `El análisis de «${rfpLabel}» falló`) + ' Puedes reintentarlo desde la lista.')
+      notify.error({
+        key,
+        message: `El análisis de «${rfpLabel}» falló`,
+        description: apiError(error, 'Detalle'),
+        duration: 0,
+        actions: (
+          <Button size="small" onClick={() => { notify.destroy(key); runAnalysis(rfpId, rfpLabel) }}>
+            Reintentar
+          </Button>
+        )
+      })
     } finally {
-      setStep(rfpId, null)
+      markStep(rfpId, null)
       await loadRfps()
+      if (currentRfpId.current === rfpId) await loadRfpDetail(rfpId)
     }
   }
 
@@ -210,20 +325,22 @@ export default function RFPAnalyzer() {
     } catch (error) {
       console.error('Error loading RFP:', error)
       message.error(apiError(error, 'No se pudo abrir la RFP'))
+      navigate('/rfp-analyzer', { replace: true })
     } finally {
       setLoading(false)
     }
   }
 
-  const updateStatus = async (rfpId, newStatus) => {
+  const setArchived = async (rfp, archived) => {
+    const status = archived ? 'archivada' : (rfp.viability ? 'analizada' : 'nueva')
     try {
-      await axios.patch(`/api/rfp-status/${rfpId}`, { status: newStatus }, { headers: await authHeaders() })
-      message.success('Estado actualizado')
-      setRfps(prev => prev.map(r => (r.id === rfpId ? { ...r, status: newStatus } : r)))
-      if (currentRfp?.id === rfpId) setCurrentRfp({ ...currentRfp, status: newStatus })
+      await axios.patch(`/api/rfp-status/${rfp.id}`, { status }, { headers: await authHeaders() })
+      setRfps(prev => prev.map(r => (r.id === rfp.id ? { ...r, status } : r)))
+      if (currentRfpId.current === rfp.id) setCurrentRfp(c => ({ ...c, status }))
+      message.success(archived ? `«${rfp.name}» archivada` : `«${rfp.name}» vuelve a estar activa`)
     } catch (error) {
       console.error('Error updating status:', error)
-      message.error(apiError(error, 'No se pudo cambiar el estado'))
+      message.error(apiError(error, archived ? 'No se pudo archivar' : 'No se pudo reactivar'))
     }
   }
 
@@ -256,6 +373,7 @@ export default function RFPAnalyzer() {
       title: `¿Reanalizar «${rfp.name}»?`,
       content: 'Se sustituirán la viabilidad, los requisitos y el reparto de trabajo actuales, incluidos los responsables asignados.',
       okText: 'Reanalizar',
+      okButtonProps: { danger: true },
       cancelText: 'Cancelar',
       onOk: () => { runAnalysis(rfp.id, rfp.name) }
     })
@@ -278,16 +396,17 @@ export default function RFPAnalyzer() {
       })
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
-      link.href = url
-      link.download = type === 'viability'
+      const fileName = type === 'viability'
         ? `Informe_Viabilidad_${currentRfp.name}.docx`
         : `Plan_Reparto_Tareas_${currentRfp.name}.docx`
+      link.href = url
+      link.download = fileName
       document.body.appendChild(link)
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
 
-      message.success('Documento descargado')
+      message.success(`Descargado «${fileName}»`)
     } catch (error) {
       console.error('Error generating document:', error)
       message.error(apiError(error, 'No se pudo generar el documento'))
@@ -315,7 +434,7 @@ export default function RFPAnalyzer() {
     try {
       const response = await axios.patch(
         `/api/rfp-status/${currentRfp.id}`,
-        { decision, decision_reason: decision === 'pending' ? null : reason },
+        { decision, decision_reason: decision === 'pending' ? null : (reason || '').trim() },
         { headers: await authHeaders() }
       )
       const { decision: d, decision_reason, decision_date } = response.data
@@ -327,6 +446,19 @@ export default function RFPAnalyzer() {
       console.error('Error saving decision:', error)
       message.error(apiError(error, 'No se pudo guardar la decisión'))
     }
+  }
+
+  const retractDecision = () => {
+    const current = DECISION_CONFIG[currentRfp.decision]?.label
+    modal.confirm({
+      title: `¿Retirar la decisión «${current}»?`,
+      content: currentRfp.decision_reason
+        ? `La RFP volverá a «Pendiente» y se borrará el motivo: «${currentRfp.decision_reason}».`
+        : 'La RFP volverá a «Pendiente».',
+      okText: 'Retirar decisión',
+      cancelText: 'Mantener',
+      onOk: () => saveDecision({ decision: 'pending' })
+    })
   }
 
   const bulkAssign = async () => {
@@ -377,7 +509,8 @@ export default function RFPAnalyzer() {
     }
   }
 
-  const filtersActive = Boolean(filters.viability || filters.status || filters.search)
+  const filtersActive = Boolean(filters.viability || filters.decision || filters.search || filters.showArchived)
+  const archivedCount = rfps.filter(isArchived).length
 
   const deadlineSortKey = (rfp) => {
     const d = rfp.deadlines?.deadline
@@ -388,8 +521,9 @@ export default function RFPAnalyzer() {
 
   const filteredRfps = rfps
     .filter(rfp => {
+      if (!filters.showArchived && isArchived(rfp)) return false
       if (filters.viability && rfp.viability !== filters.viability) return false
-      if (filters.status && rfp.status !== filters.status) return false
+      if (filters.decision && (rfp.decision || 'pending') !== filters.decision) return false
       if (filters.search && !rfp.name.toLowerCase().includes(filters.search.toLowerCase())) return false
       return true
     })
@@ -478,10 +612,11 @@ export default function RFPAnalyzer() {
   // ========================================================================
   // RENDER: Lista de RFPs
   // ========================================================================
-  if (!currentRfp) {
+  if (!routeId) {
     return (
       <div className="rfp-analyzer">
         {modalContextHolder}
+        {notifyContextHolder}
         <header className="rfp-header">
           <div>
             <h1>RFP Analyzer</h1>
@@ -513,13 +648,22 @@ export default function RFPAnalyzer() {
           />
           <Select
             className="rfp-filters-select"
-            placeholder="Estado"
-            aria-label="Filtrar por estado"
+            placeholder="Decisión"
+            aria-label="Filtrar por decisión"
             allowClear
-            value={filters.status}
-            onChange={value => setFilters({ ...filters, status: value })}
-            options={Object.entries(STATUS_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
+            value={filters.decision}
+            onChange={value => setFilters({ ...filters, decision: value })}
+            options={Object.entries(DECISION_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
           />
+          {archivedCount > 0 && (
+            <Checkbox
+              className="rfp-filters-archived"
+              checked={filters.showArchived}
+              onChange={e => setFilters({ ...filters, showArchived: e.target.checked })}
+            >
+              Ver archivadas ({archivedCount})
+            </Checkbox>
+          )}
           <Select
             className="rfp-filters-select rfp-filters-sort"
             aria-label="Ordenar RFPs"
@@ -551,25 +695,26 @@ export default function RFPAnalyzer() {
         ) : (
           <ul className="row-list" aria-label="RFPs analizadas">
             {filteredRfps.map(rfp => {
-              const step = analysisSteps[rfp.id]
+              const info = analysisSteps[rfp.id]
               const viability = VIABILITY_CONFIG[rfp.viability]
-              const pending = !step && rfp.status === 'nueva'
+              const pending = !info && rfp.status === 'nueva'
+              const archived = isArchived(rfp)
+              const decision = rfp.decision || 'pending'
 
               return (
-                <li key={rfp.id} className="row-list-item">
+                <li
+                  key={rfp.id}
+                  className={`row-list-item rfp-row ${archived ? 'is-archived' : ''}`}
+                  onClick={() => openRfp(rfp.id)}
+                >
                   <span className="home-action-icon" aria-hidden="true">
                     <FileTextOutlined />
                   </span>
 
                   <div className="cell-stack rfp-row-main">
                     <span className="cell-title">{rfp.name}</span>
-                    {step ? (
-                      <div className="rfp-row-progress" role="status" aria-live="polite">
-                        <span className="rfp-row-progress-label">
-                          <LoadingOutlined aria-hidden="true" /> {ANALYSIS_STEPS[step].label}
-                        </span>
-                        <Progress percent={ANALYSIS_STEPS[step].percent} size="small" showInfo={false} />
-                      </div>
+                    {info ? (
+                      <AnalysisProgress info={info} now={now} />
                     ) : pending ? (
                       <span className="cell-sub">
                         <Tag color="warning">Sin analizar</Tag>
@@ -577,10 +722,11 @@ export default function RFPAnalyzer() {
                       </span>
                     ) : (
                       <span className="cell-sub rfp-row-reason">
+                        {archived && <Tag>Archivada</Tag>}
                         {viability && <Tag color={viability.tag}>Viabilidad {viability.label.toLowerCase()}</Tag>}
-                        {rfp.decision && rfp.decision !== 'pending' && (
-                          <Tag color={DECISION_CONFIG[rfp.decision].tag} icon={DECISION_CONFIG[rfp.decision].icon}>
-                            Decisión: {DECISION_CONFIG[rfp.decision].label}
+                        {decision !== 'pending' && (
+                          <Tag color={DECISION_CONFIG[decision].tag} icon={DECISION_CONFIG[decision].icon}>
+                            Decisión: {DECISION_CONFIG[decision].label}
                           </Tag>
                         )}
                         {rfp.viability_reason}
@@ -592,7 +738,7 @@ export default function RFPAnalyzer() {
                     {rfp.deadlines?.deadline ? (
                       <>
                         <span>Entrega {formatDate(rfp.deadlines.deadline)}</span>
-                        <DeadlineTag date={rfp.deadlines.deadline} />
+                        <DeadlineTag date={rfp.deadlines.deadline} loud={decision === 'pending' && !archived} />
                       </>
                     ) : (
                       <span>Sin fecha de entrega</span>
@@ -600,11 +746,17 @@ export default function RFPAnalyzer() {
                   </span>
 
                   {pending ? (
-                    <button className="btn-default" onClick={() => runAnalysis(rfp.id, rfp.name)}>
+                    <button
+                      className="btn-default"
+                      onClick={(e) => { e.stopPropagation(); runAnalysis(rfp.id, rfp.name) }}
+                    >
                       <ReloadOutlined aria-hidden="true" /> Analizar
                     </button>
                   ) : (
-                    <button className="btn-default" onClick={() => loadRfpDetail(rfp.id)} disabled={Boolean(step)}>
+                    <button
+                      className="btn-default"
+                      onClick={(e) => { e.stopPropagation(); openRfp(rfp.id) }}
+                    >
                       Abrir
                     </button>
                   )}
@@ -613,27 +765,31 @@ export default function RFPAnalyzer() {
                     trigger={['click']}
                     placement="bottomRight"
                     menu={{
+                      onClick: ({ key, domEvent }) => {
+                        domEvent.stopPropagation()
+                        if (key === 'reanalyze') confirmReanalyze(rfp)
+                        if (key === 'archive') setArchived(rfp, !archived)
+                        if (key === 'delete') deleteRfp(rfp)
+                      },
                       items: [
+                        { key: 'reanalyze', icon: <ReloadOutlined />, label: 'Reanalizar', disabled: Boolean(info) },
                         {
-                          key: 'reanalyze',
-                          icon: <ReloadOutlined />,
-                          label: 'Reanalizar',
-                          disabled: Boolean(step),
-                          onClick: () => confirmReanalyze(rfp)
+                          key: 'archive',
+                          icon: archived ? <RollbackOutlined /> : <ContainerOutlined />,
+                          label: archived ? 'Reactivar' : 'Archivar'
                         },
                         { type: 'divider' },
-                        {
-                          key: 'delete',
-                          icon: <DeleteOutlined />,
-                          label: 'Eliminar',
-                          danger: true,
-                          disabled: Boolean(step),
-                          onClick: () => deleteRfp(rfp)
-                        }
+                        { key: 'delete', icon: <DeleteOutlined />, label: 'Eliminar', danger: true, disabled: Boolean(info) }
                       ]
                     }}
                   >
-                    <Button type="text" size="small" icon={<MoreOutlined />} aria-label={`Acciones: ${rfp.name}`} />
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<MoreOutlined />}
+                      aria-label={`Acciones: ${rfp.name}`}
+                      onClick={(e) => e.stopPropagation()}
+                    />
                   </Dropdown>
                 </li>
               )
@@ -683,7 +839,8 @@ export default function RFPAnalyzer() {
             </Dragger>
 
             <p className="rfp-new-hint">
-              El análisis tarda entre uno y dos minutos y sigue en segundo plano: verás el progreso en la lista.
+              El análisis tarda entre uno y dos minutos. Puedes seguir trabajando: el progreso se ve en la lista
+              y en la propia RFP, y te avisaremos al terminar. Si cierras la pestaña, se retomará al volver.
             </p>
           </div>
         </Modal>
@@ -694,52 +851,64 @@ export default function RFPAnalyzer() {
   // ========================================================================
   // RENDER: Detalle de RFP
   // ========================================================================
+  if (!currentRfp || currentRfp.id !== routeId) {
+    return (
+      <div className="rfp-analyzer">
+        {notifyContextHolder}
+        <div className="rfp-loading">
+          <Spin size="large" />
+        </div>
+      </div>
+    )
+  }
+
   const viability = VIABILITY_CONFIG[currentRfp.viability]
   const deadline = currentRfp.deadlines?.deadline
   const milestones = currentRfp.deadlines?.milestones || []
   const reqSummary = currentRfp.requirements_summary
   const scoring = currentRfp.scoring
   const decision = currentRfp.decision || 'pending'
+  const archived = isArchived(currentRfp)
+  const runningInfo = analysisSteps[currentRfp.id]
   const risks = [...(currentRfp.risks || [])].sort(
     (a, b) => (SEVERITY_CONFIG[a.severity]?.order ?? 3) - (SEVERITY_CONFIG[b.severity]?.order ?? 3)
   )
   const highRisks = risks.filter(r => r.severity === 'high').length
   const sectionAreas = [...new Set((currentRfp.sections || []).map(s => s.area))]
   const bulkCount = (currentRfp.sections || []).filter(s => s.area === bulk.area).length
-  const scoreLabel = { go: 'Go', review: 'Revisar', no_go: 'No-go' }
+  const hasScore = scoring?.score_total != null
+  const suggestion = suggestDecision(currentRfp)
+  const evidence = [
+    viability && `IA: viabilidad ${viability.label.toLowerCase()}`,
+    hasScore && `puntuación ${Math.round(scoring.score_total)} (${SCORE_RECOMMENDATION[scoring.recommendation]})`,
+    highRisks > 0 && `${highRisks} ${highRisks === 1 ? 'riesgo alto' : 'riesgos altos'}`
+  ].filter(Boolean)
+  const draftContradicts = decisionDraft ? contradictsEvidence(currentRfp, decisionDraft.decision) : false
+  const draftReasonMissing = draftContradicts && !decisionDraft?.reason?.trim()
 
   return (
     <div className="rfp-analyzer">
       {modalContextHolder}
+      {notifyContextHolder}
       <header className="rfp-header">
         <div className="rfp-detail-title">
-          <Button icon={<ArrowLeftOutlined />} onClick={() => { setCurrentRfp(null); setActiveTab('overview'); setShowReason(false) }}>
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/rfp-analyzer')}>
             Volver
           </Button>
           <div>
             <h1>{currentRfp.name}</h1>
             <div className="rfp-detail-tags">
+              {archived && <Tag>Archivada</Tag>}
               <RFPTags rfpId={currentRfp.id} currentTags={currentTags} onTagsChange={setCurrentTags} />
             </div>
           </div>
         </div>
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            selectedKeys: [currentRfp.status],
-            items: Object.keys(STATUS_CONFIG).map(key => ({
-              key,
-              label: STATUS_CONFIG[key].label,
-              icon: STATUS_CONFIG[key].icon,
-              onClick: () => updateStatus(currentRfp.id, key)
-            }))
-          }}
+        <Button
+          icon={archived ? <RollbackOutlined /> : <ContainerOutlined />}
+          onClick={() => setArchived(currentRfp, !archived)}
         >
-          <Button aria-label={`Estado: ${STATUS_CONFIG[currentRfp.status]?.label}. Cambiar estado`}>
-            Estado: <Tag color={STATUS_CONFIG[currentRfp.status]?.color}>{STATUS_CONFIG[currentRfp.status]?.label}</Tag>
-            <DownOutlined aria-hidden="true" />
-          </Button>
-        </Dropdown>
+          {archived ? 'Reactivar' : 'Archivar'}
+        </Button>
       </header>
 
       <div className="rfp-content">
@@ -751,9 +920,9 @@ export default function RFPAnalyzer() {
             <div className="rfp-band-verdict">
               <h2 id="rfp-verdict-title">
                 {viability && <span className="viability-icon" aria-hidden="true">{viability.icon}</span>}
-                {viability ? `Viabilidad ${viability.label.toLowerCase()}` : 'Sin analizar'}
+                {runningInfo ? 'Analizando…' : viability ? `Viabilidad ${viability.label.toLowerCase()}` : 'Sin analizar'}
               </h2>
-              {viability && currentRfp.viability_reason && (
+              {viability && currentRfp.viability_reason && !runningInfo && (
                 <button
                   type="button"
                   className="rfp-band-toggle"
@@ -765,9 +934,8 @@ export default function RFPAnalyzer() {
                 </button>
               )}
             </div>
-            {viability && (
+            {viability && !runningInfo && (
               <Button
-                type="primary"
                 icon={<FileWordOutlined />}
                 loading={generating === 'viability'}
                 disabled={Boolean(generating)}
@@ -778,20 +946,26 @@ export default function RFPAnalyzer() {
             )}
           </div>
 
-          {!viability && (
-            <p className="rfp-band-reason">Esta RFP todavía no tiene análisis. Vuelve a la lista y pulsa «Analizar».</p>
+          {runningInfo && <AnalysisProgress info={runningInfo} now={now} />}
+          {!viability && !runningInfo && (
+            <p className="rfp-band-reason">
+              Esta RFP todavía no tiene análisis.{' '}
+              <button type="button" className="rfp-band-link" onClick={() => runAnalysis(currentRfp.id, currentRfp.name)}>
+                Analizar ahora
+              </button>
+            </p>
           )}
-          {showReason && viability && (
+          {showReason && viability && !runningInfo && (
             <p id="rfp-viability-reason" className="rfp-band-reason">{currentRfp.viability_reason}</p>
           )}
 
-          {viability && (
+          {viability && !runningInfo && (
             <dl className="rfp-band-facts">
               <div>
                 <dt>Entrega</dt>
                 <dd>
                   {deadline ? (
-                    <>{formatDate(deadline)} <DeadlineTag date={deadline} /></>
+                    <>{formatDate(deadline)} <DeadlineTag date={deadline} loud={decision === 'pending' && !archived} /></>
                   ) : 'Sin fecha'}
                 </dd>
               </div>
@@ -804,34 +978,35 @@ export default function RFPAnalyzer() {
                 <dd>{reqSummary?.total ? reqSummary.desarrollo : '—'}</dd>
               </div>
               <div>
-                <dt>Puntuación</dt>
+                <dt>Puntuación del equipo</dt>
                 <dd>
-                  {scoring?.score_total != null ? (
-                    <button type="button" className="rfp-band-link" onClick={() => setActiveTab('scoring')}>
-                      {Math.round(scoring.score_total)} · {scoreLabel[scoring.recommendation]}
-                    </button>
-                  ) : (
-                    <button type="button" className="rfp-band-link" onClick={() => setActiveTab('scoring')}>
-                      Sin puntuar
-                    </button>
-                  )}
+                  <button type="button" className="rfp-band-link" onClick={() => setActiveTab('scoring')}>
+                    {hasScore
+                      ? `${Math.round(scoring.score_total)} · ${SCORE_RECOMMENDATION[scoring.recommendation]}`
+                      : 'Puntuar'}
+                  </button>
                 </dd>
               </div>
             </dl>
           )}
 
-          {viability && (
+          {viability && !runningInfo && (
             <div className="rfp-band-decision">
               <span id="rfp-decision-label" className="rfp-band-decision-label">Decisión</span>
               <Segmented
                 aria-labelledby="rfp-decision-label"
                 value={decision}
                 onChange={(value) => {
-                  if (value === 'pending') saveDecision({ decision: 'pending' })
+                  if (value === 'pending') retractDecision()
                   else setDecisionDraft({ decision: value, reason: '' })
                 }}
                 options={Object.entries(DECISION_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
               />
+              {decision === 'pending' && suggestion && (
+                <span className="rfp-band-decision-hint">
+                  Sugerencia: <strong>{DECISION_CONFIG[suggestion].label}</strong> ({evidence.join(' · ')})
+                </span>
+              )}
               {decision !== 'pending' && (
                 <span className="rfp-band-decision-meta">
                   {currentRfp.decision_reason ? `«${currentRfp.decision_reason}»` : 'Sin motivo'}
@@ -873,7 +1048,7 @@ export default function RFPAnalyzer() {
                         <p className="rfp-deadline">
                           <strong>Entrega de la propuesta:</strong>{' '}
                           {formatDate(deadline, { day: 'numeric', month: 'long', year: 'numeric' })}
-                          <DeadlineTag date={deadline} />
+                          <DeadlineTag date={deadline} loud={decision === 'pending' && !archived} />
                         </p>
                       )}
                       {milestones.length > 0 && (
@@ -912,23 +1087,20 @@ export default function RFPAnalyzer() {
               label: <span><WarningOutlined /> Riesgos{highRisks ? ` (${highRisks} ${highRisks === 1 ? 'alto' : 'altos'})` : ''}</span>,
               children: risks.length > 0 ? (
                 <Card>
-                  <Timeline
-                    items={risks.map(risk => {
+                  <ul className="rfp-risk-list">
+                    {risks.map((risk, i) => {
                       const sev = SEVERITY_CONFIG[risk.severity] || SEVERITY_CONFIG.low
-                      return {
-                        color: sev.color,
-                        children: (
-                          <div>
-                            <div className="rfp-risk-title">
-                              <Tag color={sev.tag}>Riesgo {sev.label.toLowerCase()}</Tag>
-                              <strong>{risk.risk}</strong>
-                            </div>
-                            <div className="cell-muted rfp-prose">{risk.description}</div>
+                      return (
+                        <li key={i} className="rfp-risk-item">
+                          <div className="rfp-risk-title">
+                            <Tag color={sev.tag}>Riesgo {sev.label.toLowerCase()}</Tag>
+                            <strong>{risk.risk}</strong>
                           </div>
-                        )
-                      }
+                          <p className="cell-muted rfp-prose">{risk.description}</p>
+                        </li>
+                      )
                     })}
-                  />
+                  </ul>
                 </Card>
               ) : (
                 <Empty description="El análisis no identificó riesgos" image={Empty.PRESENTED_IMAGE_SIMPLE} />
@@ -1007,22 +1179,54 @@ export default function RFPAnalyzer() {
         onCancel={() => setDecisionDraft(null)}
         onOk={() => saveDecision(decisionDraft)}
         okText="Guardar decisión"
+        okButtonProps={{ disabled: draftReasonMissing }}
         cancelText="Cancelar"
         destroyOnHidden
       >
         {decisionDraft && (
-          <label className="rfp-field">
-            <span className="rfp-label">Motivo (opcional)</span>
-            <Input.TextArea
-              value={decisionDraft.reason}
-              onChange={e => setDecisionDraft(d => ({ ...d, reason: e.target.value }))}
-              placeholder={decisionDraft.decision === 'go'
-                ? 'Ej.: encaja con Therefore™ y tenemos referencias similares'
-                : 'Ej.: requiere un motor de facturación electrónica que no cubrimos'}
-              autoSize={{ minRows: 3, maxRows: 6 }}
-              autoFocus
-            />
-          </label>
+          <div className="rfp-decision-modal">
+            <dl className="rfp-decision-evidence">
+              <div>
+                <dt>Viabilidad según la IA</dt>
+                <dd>{viability ? viability.label : '—'}</dd>
+              </div>
+              <div>
+                <dt>Puntuación del equipo</dt>
+                <dd>{hasScore ? `${Math.round(scoring.score_total)} · ${SCORE_RECOMMENDATION[scoring.recommendation]}` : 'Sin puntuar'}</dd>
+              </div>
+              <div>
+                <dt>Riesgos altos</dt>
+                <dd>{highRisks}</dd>
+              </div>
+              <div>
+                <dt>Entrega</dt>
+                <dd>{deadline ? formatDate(deadline) : 'Sin fecha'}</dd>
+              </div>
+            </dl>
+
+            {draftContradicts && (
+              <Alert
+                type="warning"
+                showIcon
+                message={`Esta decisión va en contra de la evidencia (${evidence.join(' · ')}).`}
+                description="Explica el motivo para que el resto del equipo entienda por qué."
+              />
+            )}
+
+            <label className="rfp-field">
+              <span className="rfp-label">Motivo {draftContradicts ? '(obligatorio)' : '(opcional)'}</span>
+              <Input.TextArea
+                value={decisionDraft.reason}
+                onChange={e => setDecisionDraft(d => ({ ...d, reason: e.target.value }))}
+                placeholder={decisionDraft.decision === 'go'
+                  ? 'Ej.: encaja con Therefore™ y tenemos referencias similares'
+                  : 'Ej.: requiere un motor de facturación electrónica que no cubrimos'}
+                autoSize={{ minRows: 3, maxRows: 6 }}
+                aria-required={draftContradicts}
+                autoFocus
+              />
+            </label>
+          </div>
         )}
       </Modal>
     </div>

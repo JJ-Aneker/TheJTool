@@ -29,6 +29,9 @@
   --accent-primary: #5465DF;
   --accent-primary-hover: #4A5BCF;
   --accent-primary-text: #8693F0;
+  --accent-success-text: #22c55e;
+  --accent-warning-text: #ffa726;
+  --accent-error-text: #ff6b6b;
   --accent-primary-soft: rgba(94, 111, 230, 0.16);
   --accent-success: #22c55e;
   --accent-error: #ff5c5c;
@@ -141,6 +144,9 @@
   --accent-primary: #4E5FD4;
   --accent-primary-hover: #4152C2;
   --accent-primary-text: #4E5FD4;
+  --accent-success-text: #166534;
+  --accent-warning-text: #a14a07;
+  --accent-error-text: #c81e1e;
   --accent-primary-soft: rgba(78, 95, 212, 0.10);
   --accent-success: #16a34a;
   --accent-error: #dc2626;
@@ -209,6 +215,9 @@
   --accent-primary: #8E2A24;
   --accent-primary-hover: #77221D;
   --accent-primary-text: #8E2A24;
+  --accent-success-text: #276B43;
+  --accent-warning-text: #8F4E08;
+  --accent-error-text: #B42318;
   --accent-primary-soft: rgba(142, 42, 36, 0.09);
   --accent-success: #2F7D4F;
   --accent-warning: #A85C0A;
@@ -1974,3 +1983,15 @@ input[type="radio"] {
   color: var(--tag-neutral-text);
   border: 1px solid var(--tag-neutral-border);
 }
+
+/* Etiquetas de estado de Ant Design: texto con contraste AA en los temas claros */
+[data-theme="light"] .ant-tag-success,
+[data-theme="light"] .ant-tag-green { color: var(--accent-success-text); }
+[data-theme="light"] .ant-tag-warning,
+[data-theme="light"] .ant-tag-orange,
+[data-theme="light"] .ant-tag-gold { color: var(--accent-warning-text); }
+[data-theme="light"] .ant-tag-error,
+[data-theme="light"] .ant-tag-red,
+[data-theme="light"] .ant-tag-volcano { color: var(--accent-error-text); }
+[data-theme="light"] .ant-tag-processing,
+[data-theme="light"] .ant-tag-blue { color: var(--accent-primary-text); }

@@ -434,9 +434,9 @@
   color: var(--accent-primary-text);
 }
 
-.rfp-req-summary .is-success dd { color: var(--accent-success); }
-.rfp-req-summary .is-warning dd { color: var(--accent-warning); }
-.rfp-req-summary .is-error dd { color: var(--accent-error); }
+.rfp-req-summary .is-success dd { color: var(--accent-success-text); }
+.rfp-req-summary .is-warning dd { color: var(--accent-warning-text); }
+.rfp-req-summary .is-error dd { color: var(--accent-error-text); }
 
 .rfp-score-verdict {
   --verdict: var(--accent-error);
@@ -597,8 +597,8 @@
   color: var(--text-secondary);
 }
 
-.rfp-save-state.is-saved { color: var(--accent-success); }
-.rfp-save-state.is-error { color: var(--accent-error); }
+.rfp-save-state.is-saved { color: var(--accent-success-text); }
+.rfp-save-state.is-error { color: var(--accent-error-text); }
 
 .rfp-req-legend {
   margin: 0 0 16px;
@@ -723,4 +723,137 @@
   .rfp-filters-sort {
     margin-left: 0;
   }
+}
+
+/* Foco de teclado visible en los controles en línea (que no tienen borde) */
+.rfp-content .rfp-inline-select.ant-select-focused .ant-select-selector,
+.rfp-content .rfp-inline-select.ant-select:focus-within .ant-select-selector {
+  outline: 2px solid var(--accent-primary-text);
+  outline-offset: -2px;
+}
+
+.rfp-content .rfp-inline-notes.ant-input:focus-visible,
+.rfp-content .rfp-inline-notes.ant-input:focus {
+  outline: 2px solid var(--accent-primary-text);
+  outline-offset: -2px;
+}
+
+/* Decisión: el segmento elegido debe distinguirse sin depender de un gris sobre gris */
+.rfp-band-decision .ant-segmented {
+  padding: 3px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-default);
+}
+
+.rfp-band-decision .ant-segmented-item {
+  color: var(--text-secondary);
+}
+
+.rfp-band-decision .ant-segmented-item-selected {
+  background: var(--accent-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.rfp-band-decision .ant-segmented-item:focus-visible,
+.rfp-band-decision .ant-segmented-item:has(input:focus-visible) {
+  outline: 2px solid var(--accent-primary-text);
+  outline-offset: 2px;
+}
+
+.rfp-band-decision-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.rfp-band-decision-hint strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Filas de la lista: toda la fila abre la RFP */
+.rfp-row {
+  cursor: pointer;
+}
+
+.rfp-row.is-archived .cell-title,
+.rfp-row.is-archived .cell-sub {
+  color: var(--text-secondary);
+}
+
+.rfp-row-progress-time {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rfp-filters-archived {
+  align-self: center;
+  white-space: nowrap;
+}
+
+/* Riesgos: la etiqueta ya indica la gravedad, sin puntos de color duplicados */
+.rfp-risk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rfp-risk-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.rfp-risk-item:first-child {
+  padding-top: 0;
+}
+
+.rfp-risk-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rfp-risk-item .rfp-prose {
+  margin-top: 4px;
+}
+
+/* Modal de decisión: evidencia antes de decidir */
+.rfp-decision-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.rfp-decision-evidence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--bg-hover);
+  border-radius: var(--radius-md);
+}
+
+.rfp-decision-evidence dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.rfp-decision-evidence dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rfp-decision-modal .ant-alert-message {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.rfp-decision-modal .ant-alert-description {
+  color: var(--text-secondary);
 }

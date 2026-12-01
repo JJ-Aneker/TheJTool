@@ -148,7 +148,8 @@ function AppContent() {
 
   const getSelectedKey = () => {
     const items = getMenuItems(isAdmin, t)
-    const item = items.find(m => m.path === location.pathname)
+    const item = items.find(m => m.path === location.pathname) ||
+      items.find(m => m.path && m.path !== '/' && location.pathname.startsWith(`${m.path}/`))
     return item ? [item.key] : ['home']
   }
 
@@ -427,7 +428,7 @@ function AppContent() {
               <Route path="/document-generator" element={<DocumentGenerator />} />
               <Route path="/reporter" element={<ThereforeReporter />} />
               <Route path="/license-configurator" element={<LicenseConfigurator />} />
-              <Route path="/rfp-analyzer" element={<RFPAnalyzer />} />
+              <Route path="/rfp-analyzer/:id?" element={<RFPAnalyzer />} />
               <Route path="/web-services" element={<WebServicesManager />} />
               <Route path="/manual" element={<Manual />} />
               <Route path="/api-explorer" element={<Placeholder icon={<ApiOutlined />} title="Explorador API REST" status="construction" />} />

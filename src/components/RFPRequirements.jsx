@@ -123,9 +123,9 @@ export default function RFPRequirements({ rfpId, onSummaryChange }) {
       title: 'Prioridad',
       dataIndex: 'priority',
       key: 'priority',
-      width: 90,
+      width: 84,
       render: (priority) => (
-        <Tag color={priority >= 8 ? 'red' : priority >= 5 ? 'orange' : 'blue'} aria-label={`Prioridad ${priority} de 10`}>
+        <Tag color={priority >= 9 ? 'red' : priority >= 6 ? 'orange' : 'default'} aria-label={`Prioridad ${priority} de 10`}>
           {priority}
         </Tag>
       ),
@@ -134,14 +134,13 @@ export default function RFPRequirements({ rfpId, onSummaryChange }) {
     {
       title: 'Requisito',
       dataIndex: 'requirement_text',
-      key: 'requirement_text',
-      width: 380
+      key: 'requirement_text'
     },
     {
       title: 'Categoría',
       dataIndex: 'category',
       key: 'category',
-      width: 150,
+      width: 136,
       filters: CATEGORIES.map(c => ({ text: c, value: c })),
       onFilter: (value, record) => record.category === value,
       render: (category, record) => inlineSelect(record, 'category', category, CATEGORIES.map(c => ({ value: c, label: c })), 'Categoría')
@@ -150,7 +149,7 @@ export default function RFPRequirements({ rfpId, onSummaryChange }) {
       title: 'Cobertura Therefore™',
       dataIndex: 'therefore_coverage',
       key: 'therefore_coverage',
-      width: 160,
+      width: 136,
       filters: Object.keys(COVERAGE_CONFIG).map(k => ({ text: COVERAGE_CONFIG[k].label, value: k })),
       onFilter: (value, record) => record.therefore_coverage === value,
       render: (coverage, record) => inlineSelect(
@@ -163,7 +162,7 @@ export default function RFPRequirements({ rfpId, onSummaryChange }) {
       title: 'Esfuerzo',
       dataIndex: 'effort_level',
       key: 'effort_level',
-      width: 130,
+      width: 116,
       filters: Object.keys(EFFORT_CONFIG).map(k => ({ text: EFFORT_CONFIG[k].label, value: k })),
       onFilter: (value, record) => record.effort_level === value,
       render: (effort, record) => inlineSelect(
@@ -176,7 +175,7 @@ export default function RFPRequirements({ rfpId, onSummaryChange }) {
       title: 'Notas',
       dataIndex: 'notes',
       key: 'notes',
-      width: 300,
+      width: 230,
       render: (_, record) => <NotesCell record={record} onSave={handleUpdate} />
     }
   ]
@@ -242,7 +241,8 @@ export default function RFPRequirements({ rfpId, onSummaryChange }) {
             rowKey="id"
             size="small"
             pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
-            scroll={{ x: 1210 }}
+            scroll={{ x: 980 }}
+            sticky={{ getContainer: () => document.querySelector('.rfp-analyzer') || window }}
           />
         </>
       )}

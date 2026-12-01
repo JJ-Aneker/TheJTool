@@ -549,7 +549,7 @@ Para cada requisito:
 - category: clasificación (Core DMS, Autenticación, Web/Portal, Integración, Workflow, Seguridad, Búsqueda, Reporting, Otros)
 - therefore_coverage: "nativo" (Therefore™ lo tiene), "desarrollo" (hay que desarrollarlo), "integracion" (requiere integración), "no_aplica"
 - effort_level: "bajo" (<2 días), "medio" (2-5 días), "alto" (5-10 días), "muy_alto" (>10 días)
-- priority: 1-10 (10 = crítico, 1 = nice-to-have)
+- priority: 1-10 (10 = crítico, 1 = nice-to-have). Reparte las prioridades: como mucho 1 de cada 5 requisitos con 9-10; la mayoría entre 4 y 8.
 - notes: observaciones breves (máximo 15 palabras)
 
 Responde SOLO en JSON válido con este formato:
@@ -1510,7 +1510,7 @@ Extrae TODOS los requisitos técnicos del pliego y clasifícalos según:
    - "alto": 5-10 días
    - "muy_alto": > 10 días
 
-4. **Prioridad**: 1-10 (10 = crítico)
+4. **Prioridad**: 1-10 (10 = crítico). Reparte las prioridades: como mucho 1 de cada 5 requisitos con 9-10; la mayoría entre 4 y 8.
 
 Responde SOLO en JSON válido con este formato:
 {
