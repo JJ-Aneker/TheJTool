@@ -1,78 +1,53 @@
 // Conexión a una instancia de Therefore™ guardada en "Instancias".
 //
-// 1) El servidor de la app obtiene un token temporal (/api/therefore-connect):
-//    la contraseña no pasa por el navegador.
-// 2) Si el servidor no llega a la instancia (on-premise en red interna) o la
-//    ruta no existe (servidor local sin actualizar), se conecta directamente.
-import axios from 'axios'
+// El token se pide desde el navegador porque es el navegador quien lo usa:
+// Therefore™ liga el token a la IP que lo solicitó, y un token obtenido por el
+// servidor (otra IP) devuelve InvalidLogin en las consultas siguientes.
 import { supabase } from '../config/supabaseClient'
 import { thereforeService, describeError } from './thereforeService'
 
-export async function connectTenant(tenantId) {
-  try {
-    const { data: { session } } = await supabase.auth.getSession()
-    const { data } = await axios.post('/api/therefore-connect', { tenantId }, {
-      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
-    })
-    return thereforeService.fromToken(data)
-  } catch (err) {
-    const status = err.response?.status
-    const code = err.response?.data?.code
-    const fallback = !err.response || status === 404 || code === 'UNREACHABLE'
-    if (!fallback) throw new Error(err.response?.data?.error || err.message)
-  }
-
-  const { data: cred, error } = await supabase
+const loadCredentials = async (tenantId) => {
+  const { data, error } = await supabase
     .from('tenants')
     .select('url, tenant, usuario, password, is_on_premise')
     .eq('id', tenantId)
     .single()
-  if (error || !cred) throw new Error('Instancia no encontrada')
+  if (error || !data) throw new Error('Instancia no encontrada')
+  return data
+}
+
+const connectWith = async (cred) => {
   const { headers, baseUrl } = await thereforeService.connect(
     cred.url, cred.usuario, cred.password, cred.is_on_premise ? true : (cred.tenant || '')
   )
   return { headers, baseUrl }
 }
 
-// Prueba de conexión para Instancias. Con tenantId prueba lo guardado (mismo
-// camino que Informes); con credentials prueba valores del formulario sin guardar.
-// Devuelve { ok: true, via } o { ok: false, error }.
+export async function connectTenant(tenantId) {
+  return connectWith(await loadCredentials(tenantId))
+}
+
+// Prueba de conexión para Instancias: mismo camino que Informes (token pedido y
+// usado desde el navegador) más una consulta real para comprobar que el token vale.
+// Con credentials prueba valores del formulario; una contraseña vacía usa la guardada.
+// Devuelve { ok: true } o { ok: false, error }.
 export async function testConnection({ tenantId, credentials } = {}) {
   try {
-    const { data: { session } } = await supabase.auth.getSession()
-    await axios.post('/api/therefore-connect', { tenantId, credentials }, {
-      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
-    })
-    return { ok: true, via: 'servidor' }
-  } catch (err) {
-    const status = err.response?.status
-    const code = err.response?.data?.code
-    const unreachable = !err.response || status === 404 || code === 'UNREACHABLE'
-    if (!unreachable) return { ok: false, error: err.response?.data?.error || err.message }
-  }
-
-  // El servidor no llega (on-premise en red interna): prueba directa desde el navegador
-  try {
     let cred = credentials
-    if (!cred) {
-      const { data, error } = await supabase
-        .from('tenants')
-        .select('url, tenant, usuario, password, is_on_premise')
-        .eq('id', tenantId)
-        .single()
-      if (error || !data) throw new Error('Instancia no encontrada')
-      cred = data
-    }
-    await thereforeService.connect(cred.url, cred.usuario, cred.password, cred.is_on_premise ? true : (cred.tenant || ''))
-    return { ok: true, via: 'navegador' }
+    if (cred && !cred.password && tenantId) cred = { ...cred, password: (await loadCredentials(tenantId)).password }
+    if (!cred) cred = await loadCredentials(tenantId)
+    const conn = await connectWith(cred)
+    await thApi(conn, 'GetCategoriesTree', {})
+    return { ok: true }
   } catch (err) {
     const msg = String(err?.message || err)
-    return {
-      ok: false,
-      error: /InvalidLogin|Invalid user name or password|0xC000001B/i.test(msg)
-        ? 'Therefore™ rechaza el usuario o la contraseña. Si son correctos, el usuario puede estar bloqueado temporalmente por intentos fallidos.'
-        : `No se pudo conectar desde el navegador: ${msg}`
+    if (/InvalidLogin|Invalid user name or password|0xC000001B/i.test(msg)) {
+      return { ok: false, error: 'Therefore™ rechaza el usuario o la contraseña. Si son correctos, el usuario puede estar bloqueado temporalmente por intentos fallidos.' }
     }
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+      return { ok: false, error: 'El navegador no puede llegar a la instancia. Revisa la URL; si es on-premise, conéctate a la red de la empresa o a la VPN.' }
+    }
+    return { ok: false, error: msg.replace(/^Error de conexión: /, '') }
   }
 }
 

@@ -34,10 +34,6 @@
       "maxDuration": 300,
       "memory": 3008
     },
-    "api/therefore-connect.js": {
-      "maxDuration": 60,
-      "memory": 1024
-    },
     "api/verticales.js": {
       "maxDuration": 60,
       "memory": 1024

@@ -20,7 +20,6 @@ import bedrockHandler from './api/bedrock.js';
 import * as verticalesHandlers from './api/verticales.js';
 import parseLicensingRequestHandler from './api/parse-licensing-request.js';
 import analyzeLicensingHandler from './api/analyze-licensing.js';
-import thereforeConnectHandler from './api/therefore-connect.js';
 import dashboardRouter from './api/dashboard-routes.js';
 import adminRouter from './api/admin-routes.js';
 import eformAiRouter from './api/eform-ai-routes.js';
@@ -106,7 +105,6 @@ app.post('/api/export-gantt', exportGanttHandler);
 app.post('/api/parse-licensing-request', parseLicensingRequestHandler);
 app.post('/api/analyze-licensing', analyzeLicensingHandler);
 app.post('/api/export-vertical', exportVerticalHandler);
-app.post('/api/therefore-connect', thereforeConnectHandler);
 
 // AWS Bedrock API management routes (admin only)
 // Unified endpoint: /api/bedrock?action=status|test|credentials|usage

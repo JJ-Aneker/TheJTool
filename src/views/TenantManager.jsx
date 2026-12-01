@@ -35,7 +35,7 @@ export default function TenantManager() {
   }, [isModalVisible, selectedTenant])
 
   const describeResult = (result) => result.ok
-    ? `Conexión correcta${result.via === 'navegador' ? ' (directa desde el navegador: instancia on-premise)' : ''}.`
+    ? 'Conexión correcta: se ha obtenido un token y se ha leído el árbol de categorías.'
     : result.error
 
   const testSavedTenant = async (record) => {

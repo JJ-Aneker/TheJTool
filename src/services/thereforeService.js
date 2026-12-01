@@ -338,21 +338,6 @@ class ThereforeService {
   }
 
   /**
-   * Construye la conexión a partir de un token obtenido en el servidor
-   * (/api/therefore-connect), sin manejar la contraseña en el navegador.
-   */
-  fromToken({ baseUrl, usuario, token, tenantName }) {
-    const headers = {
-      Authorization: 'Basic ' + btoa(unescape(encodeURIComponent(usuario + ':' + token))),
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      UseToken: '1'
-    }
-    if (tenantName) headers.TenantName = tenantName
-    return { token, headers, baseUrl }
-  }
-
-  /**
    * NEW: Get category tree structure
    */
   async getCategoryTree(baseUrl, headers) {
