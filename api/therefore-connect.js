@@ -1,5 +1,8 @@
 /**
- * POST /api/therefore-connect   { tenantId }
+ * POST /api/therefore-connect   { tenantId } | { credentials, tenantId? }
+ *
+ * Con credentials ({ url, tenant, usuario, password, is_on_premise }) prueba
+ * valores del formulario de Instancias antes de guardarlos.
  *
  * Obtiene un token de conexión de Therefore™ desde el servidor, para que la
  * contraseña de la instancia no tenga que viajar al navegador.
@@ -51,20 +54,49 @@ export default async function handler(req, res) {
     const user = await getUser(req, supabase)
     if (!user) return res.status(401).json({ error: 'No autorizado' })
 
-    const tenantId = req.body?.tenantId
-    if (!tenantId) return res.status(400).json({ error: 'Falta tenantId' })
+    const { tenantId, credentials } = req.body || {}
+    if (!tenantId && !credentials) return res.status(400).json({ error: 'Falta tenantId' })
 
-    const { data: tenant, error: tErr } = await supabase
-      .from('tenants')
-      .select('id, url, tenant, usuario, password, is_on_premise, shared, owner_id')
-      .eq('id', tenantId)
-      .single()
-    if (tErr || !tenant) return res.status(404).json({ error: 'Instancia no encontrada' })
+    let tenant = null
+    if (tenantId) {
+      const { data, error: tErr } = await supabase
+        .from('tenants')
+        .select('id, url, tenant, usuario, password, is_on_premise, shared, owner_id')
+        .eq('id', tenantId)
+        .single()
+      if (tErr || !data) return res.status(404).json({ error: 'Instancia no encontrada' })
 
-    // Acceso: propietario, instancia compartida o administrador
-    if (tenant.owner_id !== user.id && !tenant.shared) {
-      const { data: profile } = await supabase.from('profiles').select('role').eq('user_id', user.id).single()
-      if (profile?.role !== 'admin') return res.status(403).json({ error: 'No tienes acceso a esta instancia' })
+      // Acceso: propietario, instancia compartida o administrador
+      if (data.owner_id !== user.id && !data.shared) {
+        const { data: profile } = await supabase.from('profiles').select('role').eq('user_id', user.id).single()
+        if (profile?.role !== 'admin') return res.status(403).json({ error: 'No tienes acceso a esta instancia' })
+      }
+      tenant = data
+    }
+
+    // Prueba desde el formulario de Instancias: valores aún sin guardar.
+    // Una contraseña vacía conserva la guardada de esa instancia.
+    if (credentials) {
+      let host
+      try {
+        const parsed = new URL(String(credentials.url || '').trim())
+        if (!/^https?:$/.test(parsed.protocol)) throw new Error()
+        host = parsed.hostname
+      } catch {
+        return res.status(400).json({ error: 'La URL de la instancia no es válida' })
+      }
+      // El servidor no debe usarse para llegar a direcciones internas
+      if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[?::1\]?$)/i.test(host)) {
+        return res.status(502).json({ code: 'UNREACHABLE', error: 'El servidor no puede llegar a la instancia' })
+      }
+      tenant = {
+        ...(tenant || {}),
+        url: credentials.url,
+        tenant: credentials.tenant,
+        usuario: credentials.usuario,
+        password: credentials.password || tenant?.password,
+        is_on_premise: Boolean(credentials.is_on_premise)
+      }
     }
 
     const usuario = (tenant.usuario || '').trim()

@@ -45,3 +45,11 @@
 .ant-table-wrapper .ant-btn {
   background-color: transparent !important;
 }
+
+.tenant-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

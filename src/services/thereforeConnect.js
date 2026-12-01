@@ -34,6 +34,48 @@ export async function connectTenant(tenantId) {
   return { headers, baseUrl }
 }
 
+// Prueba de conexión para Instancias. Con tenantId prueba lo guardado (mismo
+// camino que Informes); con credentials prueba valores del formulario sin guardar.
+// Devuelve { ok: true, via } o { ok: false, error }.
+export async function testConnection({ tenantId, credentials } = {}) {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    await axios.post('/api/therefore-connect', { tenantId, credentials }, {
+      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
+    })
+    return { ok: true, via: 'servidor' }
+  } catch (err) {
+    const status = err.response?.status
+    const code = err.response?.data?.code
+    const unreachable = !err.response || status === 404 || code === 'UNREACHABLE'
+    if (!unreachable) return { ok: false, error: err.response?.data?.error || err.message }
+  }
+
+  // El servidor no llega (on-premise en red interna): prueba directa desde el navegador
+  try {
+    let cred = credentials
+    if (!cred) {
+      const { data, error } = await supabase
+        .from('tenants')
+        .select('url, tenant, usuario, password, is_on_premise')
+        .eq('id', tenantId)
+        .single()
+      if (error || !data) throw new Error('Instancia no encontrada')
+      cred = data
+    }
+    await thereforeService.connect(cred.url, cred.usuario, cred.password, cred.is_on_premise ? true : (cred.tenant || ''))
+    return { ok: true, via: 'navegador' }
+  } catch (err) {
+    const msg = String(err?.message || err)
+    return {
+      ok: false,
+      error: /InvalidLogin|Invalid user name or password|0xC000001B/i.test(msg)
+        ? 'Usuario o contraseña incorrectos.'
+        : `No se pudo conectar desde el navegador: ${msg}`
+    }
+  }
+}
+
 // Llamada genérica a la Web API. Lanza un error con .status para poder
 // reintentar con un token nuevo cuando caduca (401).
 export async function thApi(conn, operation, body = {}) {

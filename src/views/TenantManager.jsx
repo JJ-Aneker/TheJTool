@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Table, Button, Space, Modal, Form, Input, Spin, Tag, Popconfirm, Tooltip, Checkbox, Dropdown } from 'antd'
+import { Table, Button, Space, Modal, Form, Input, Spin, Tag, Popconfirm, Tooltip, Checkbox, Dropdown, Alert } from 'antd'
 import { message } from '../utils/message'
 import HelpButton from '../components/HelpButton'
-import { CloudOutlined, PlusOutlined, EditOutlined, DeleteOutlined, LinkOutlined, GlobalOutlined, LockOutlined, MoreOutlined } from '@ant-design/icons'
+import { CloudOutlined, PlusOutlined, EditOutlined, DeleteOutlined, LinkOutlined, GlobalOutlined, LockOutlined, MoreOutlined, ApiOutlined } from '@ant-design/icons'
+import { testConnection } from '../services/thereforeConnect'
 import { formatShortDate, formatFullDate } from '../utils/format'
 import { supabase } from '../config/supabaseClient'
 import { useAuth } from '../hooks/useAuth'
@@ -23,10 +24,51 @@ export default function TenantManager() {
   const [selectedTenant, setSelectedTenant] = useState(null)
   const [isModalVisible, setIsModalVisible] = useState(false)
   const [canEdit, setCanEdit] = useState(false)
+  const [formTest, setFormTest] = useState({ loading: false, result: null })
 
   useEffect(() => {
     loadTenants()
   }, [user, isAdmin])
+
+  useEffect(() => {
+    if (isModalVisible) setFormTest({ loading: false, result: null })
+  }, [isModalVisible, selectedTenant])
+
+  const describeResult = (result) => result.ok
+    ? `Conexión correcta${result.via === 'navegador' ? ' (directa desde el navegador: instancia on-premise)' : ''}.`
+    : result.error
+
+  const testSavedTenant = async (record) => {
+    const key = `test-${record.id}`
+    message.loading({ content: `Probando la conexión con «${record.nombre || record.tenant}»…`, key, duration: 0 })
+    const result = await testConnection({ tenantId: record.id })
+    const content = `«${record.nombre || record.tenant}»: ${describeResult(result)}`
+    if (result.ok) message.success({ content, key, duration: 4 })
+    else message.error({ content, key, duration: 8 })
+  }
+
+  const testFormValues = async () => {
+    let values
+    try {
+      values = await form.validateFields(['url', 'usuario', 'password'])
+    } catch {
+      setFormTest({ loading: false, result: { ok: false, error: 'Completa URL, usuario y contraseña para probar la conexión.' } })
+      return
+    }
+    const all = form.getFieldsValue()
+    setFormTest({ loading: true, result: null })
+    const result = await testConnection({
+      tenantId: selectedTenant?.id,
+      credentials: {
+        url: values.url,
+        tenant: all.tenant,
+        usuario: values.usuario,
+        password: values.password,
+        is_on_premise: all.is_on_premise
+      }
+    })
+    setFormTest({ loading: false, result })
+  }
 
   useEffect(() => {
     if (isModalVisible && selectedTenant) {
@@ -141,6 +183,7 @@ export default function TenantManager() {
         // El backend valida permisos; aquí solo se desactivan las opciones
         const canModify = record.owner_id === user?.id || isAdmin
         const items = [
+          { key: 'test', icon: <ApiOutlined />, label: 'Probar conexión', onClick: () => testSavedTenant(record) },
           { key: 'open', icon: <LinkOutlined />, label: 'Abrir en una pestaña nueva', disabled: !record.url, onClick: () => window.open(record.url, '_blank', 'noopener') },
           { key: 'edit', icon: <EditOutlined />, label: 'Editar', disabled: !canModify, onClick: () => editTenant(record) },
           { type: 'divider' },
@@ -312,15 +355,26 @@ export default function TenantManager() {
       <Modal
         title={selectedTenant ? 'Editar Tenant' : 'Crear Nuevo Tenant'}
         open={isModalVisible}
-        onOk={() => form.submit()}
         onCancel={() => setIsModalVisible(false)}
-        confirmLoading={loading}
         width={600}
+        footer={
+          <div className="tenant-modal-footer">
+            <Button icon={<ApiOutlined />} onClick={testFormValues} loading={formTest.loading}>
+              Probar conexión
+            </Button>
+            <Space>
+              <Button onClick={() => setIsModalVisible(false)}>Cancelar</Button>
+              <Button type="primary" onClick={() => form.submit()} loading={loading}>Guardar</Button>
+            </Space>
+          </div>
+        }
       >
         <Form
           form={form}
           layout="vertical"
           onFinish={handleModalOk}
+          autoComplete="off"
+          onValuesChange={() => formTest.result && setFormTest({ loading: false, result: null })}
         >
           <Form.Item
             label="Nombre del Tenant"
@@ -355,15 +409,27 @@ export default function TenantManager() {
             name="usuario"
             rules={[{ required: true, message: 'Usuario requerido' }]}
           >
-            <Input placeholder={t('tenantManager.emailPlaceholder')} />
+            <Input
+              placeholder={t('tenantManager.emailPlaceholder')}
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore
+            />
           </Form.Item>
 
           <Form.Item
             label="Contraseña"
             name="password"
             rules={[{ required: true, message: 'Contraseña requerida' }]}
+            extra="Es la contraseña de Therefore™, no la de theJay. Si el navegador la rellena solo, revísala antes de guardar."
           >
-            <Input.Password placeholder="Contraseña" />
+            {/* new-password evita que el navegador ponga aquí la contraseña guardada de theJay */}
+            <Input.Password
+              placeholder="Contraseña"
+              autoComplete="new-password"
+              data-lpignore="true"
+              data-1p-ignore
+            />
           </Form.Item>
 
           <Form.Item
@@ -387,6 +453,15 @@ export default function TenantManager() {
             </Checkbox>
           </Form.Item>
         </Form>
+
+        {formTest.result && (
+          <Alert
+            role="status"
+            type={formTest.result.ok ? 'success' : 'error'}
+            showIcon
+            message={describeResult(formTest.result)}
+          />
+        )}
       </Modal>
     </div>
   )
