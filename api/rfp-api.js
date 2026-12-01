@@ -7,7 +7,10 @@ import { createClient } from '@supabase/supabase-js'
 import { callBedrock } from './_lib/bedrockClient.js'
 import multer from 'multer'
 import fs from 'fs'
-// LAZY IMPORTS: pdf.js-extract, mammoth, docx - loaded only when needed
+import {
+  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+  AlignmentType, HeadingLevel, BorderStyle, WidthType, ShadingType
+} from 'docx'
 
 const router = express.Router()
 
@@ -954,10 +957,6 @@ function bullet(text) {
 // POST /api/rfp-generate-viability/:id
 router.post('/rfp-generate-viability/:id', async (req, res) => {
   try {
-    // Lazy load docx library (heavy, only load when generating docs)
-    const docx = await import('docx')
-    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, HeadingLevel, BorderStyle, WidthType, ShadingType } = docx
-
     const { id } = req.params
 
     const authHeader = req.headers.authorization
@@ -1248,10 +1247,6 @@ router.post('/rfp-generate-viability/:id', async (req, res) => {
 // POST /api/rfp-generate-tasks/:id
 router.post('/rfp-generate-tasks/:id', async (req, res) => {
   try {
-    // Lazy load docx library (heavy, only load when generating docs)
-    const docx = await import('docx')
-    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, HeadingLevel, BorderStyle, WidthType } = docx
-
     const { id } = req.params
 
     const authHeader = req.headers.authorization
