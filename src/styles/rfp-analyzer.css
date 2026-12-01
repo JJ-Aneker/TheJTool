@@ -84,7 +84,7 @@
 
 .rfp-row-progress-label {
   font-size: 13px;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -121,7 +121,7 @@
 
 .rfp-new-form .ant-upload-drag-icon .anticon {
   font-size: 40px;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .rfp-new-hint {
@@ -148,22 +148,41 @@
   gap: 16px;
 }
 
-.viability-card {
+/* Banda de decisión: veredicto, datos clave y decisión go/no-go */
+.rfp-decision-band {
   --viability: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   padding: 16px 20px;
   border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--viability) 40%, transparent);
-  background: color-mix(in srgb, var(--viability) 8%, var(--bg-card));
+  background: color-mix(in srgb, var(--viability) 7%, var(--bg-card));
 }
 
-.viability-card.viability-alta { --viability: var(--accent-success); }
-.viability-card.viability-media { --viability: var(--accent-warning); }
-.viability-card.viability-baja { --viability: var(--accent-error); }
+.rfp-decision-band.viability-alta { --viability: var(--accent-success); }
+.rfp-decision-band.viability-media { --viability: var(--accent-warning); }
+.rfp-decision-band.viability-baja { --viability: var(--accent-error); }
 
-.viability-card h2 {
-  font-size: 16px;
+.rfp-band-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rfp-band-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.rfp-band-verdict h2 {
+  font-size: 17px;
   font-weight: 600;
-  margin: 0 0 8px 0;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -176,12 +195,97 @@
   display: inline-flex;
 }
 
-.viability-card p {
+.rfp-band-toggle,
+.rfp-band-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent-primary-text);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent-primary-text) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.rfp-band-toggle:hover,
+.rfp-band-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.rfp-band-link {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.rfp-band-reason {
   margin: 0;
   color: var(--text-secondary);
   font-size: 13.5px;
-  line-height: 1.55;
-  max-width: 75ch;
+  line-height: 1.6;
+  max-width: 68ch;
+}
+
+.rfp-band-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--viability) 20%, var(--border-default));
+}
+
+.rfp-band-facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rfp-band-facts dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.rfp-band-facts dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rfp-band-facts dd .ant-tag {
+  font-weight: 500;
+  margin: 0;
+}
+
+.rfp-band-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.rfp-band-decision-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rfp-band-decision-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  max-width: 68ch;
 }
 
 .rfp-tabs .ant-tabs-nav {
@@ -213,7 +317,7 @@
 .rfp-prose {
   margin: 0;
   line-height: 1.6;
-  max-width: 75ch;
+  max-width: 68ch;
 }
 
 .rfp-client {
@@ -327,7 +431,7 @@
   font-size: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .rfp-req-summary .is-success dd { color: var(--accent-success); }
@@ -394,8 +498,210 @@
 .rfp-score-value {
   font-size: 16px;
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   font-variant-numeric: tabular-nums;
+}
+
+.rfp-score-value.is-empty {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.rfp-score-verdict.is-empty {
+  --verdict: var(--text-secondary);
+}
+
+.rfp-score-label strong.is-empty {
+  font-size: 17px;
+  color: var(--text-secondary);
+}
+
+.rfp-score-intro,
+.rfp-score-prefill {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 68ch;
+}
+
+.rfp-score-prefill {
+  margin-top: -8px;
+}
+
+.rfp-score-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rfp-score-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.rfp-score-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.rfp-score-name .ant-tag {
+  margin: 0;
+  font-weight: 400;
+}
+
+.rfp-score-hint {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.rfp-score-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rfp-score-control .ant-slider {
+  flex: 1;
+}
+
+.rfp-score-control .ant-slider.is-unset {
+  opacity: 0.45;
+}
+
+.rfp-score-notes {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ========== Elementos comunes de las pestañas ========== */
+.rfp-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rfp-save-state {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.rfp-save-state.is-saved { color: var(--accent-success); }
+.rfp-save-state.is-error { color: var(--accent-error); }
+
+.rfp-req-legend {
+  margin: 0 0 16px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  max-width: 100ch;
+}
+
+.rfp-req-legend strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+/* Selects en tablas: se leen como texto y se revelan como control al pasar o enfocar */
+.rfp-content .rfp-inline-select.ant-select .ant-select-selector {
+  padding-inline: 6px !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms ease;
+}
+
+.rfp-inline-select.ant-select .ant-select-arrow {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.rfp-content .rfp-inline-select.ant-select:hover .ant-select-selector,
+.rfp-content .rfp-inline-select.ant-select-focused .ant-select-selector {
+  background: var(--bg-hover) !important;
+}
+
+.rfp-inline-select.ant-select:hover .ant-select-arrow,
+.rfp-inline-select.ant-select-focused .ant-select-arrow {
+  opacity: 1;
+}
+
+.rfp-content .rfp-inline-notes.ant-input {
+  padding-inline: 6px;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: var(--radius-sm);
+}
+
+.rfp-content .rfp-inline-notes.ant-input:hover,
+.rfp-content .rfp-inline-notes.ant-input:focus {
+  background: var(--bg-hover) !important;
+}
+
+.rfp-sections-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.rfp-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rfp-bulk .rfp-label {
+  width: 100%;
+}
+
+.rfp-risk-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 2px;
+}
+
+.rfp-risk-title .ant-tag {
+  margin: 0;
+}
+
+.rfp-risk-title strong {
+  margin: 0 !important;
+}
+
+.rfp-row-deadline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 150px;
+}
+
+.rfp-row-deadline .ant-tag {
+  margin: 0;
+}
+
+.rfp-filters-sort {
+  margin-left: auto;
+  flex-basis: 190px;
 }
 
 @media (max-width: 700px) {
@@ -406,5 +712,15 @@
   .rfp-detail-title {
     flex-direction: column;
     gap: 12px;
+  }
+
+  .rfp-row-deadline {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .rfp-filters-sort {
+    margin-left: 0;
   }
 }

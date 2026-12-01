@@ -19,7 +19,7 @@ export default function HelpDrawer({ sectionKey, open, onClose }) {
     <Drawer
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <QuestionCircleOutlined style={{ color: 'var(--accent-primary)' }} />
+          <QuestionCircleOutlined style={{ color: 'var(--accent-primary-text)' }} />
           <span>{section.title}</span>
         </div>
       }
@@ -43,7 +43,7 @@ export default function HelpDrawer({ sectionKey, open, onClose }) {
             type="link"
             icon={<BookOutlined />}
             onClick={() => { onClose(); navigate(`/manual#${section.id}`) }}
-            style={{ color: 'var(--accent-primary)', fontSize: 13 }}
+            style={{ color: 'var(--accent-primary-text)', fontSize: 13 }}
           >
             {footerLabel}
           </Button>

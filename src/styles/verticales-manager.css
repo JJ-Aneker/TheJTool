@@ -84,7 +84,7 @@
 }
 
 .verticales-drawer .ant-tabs-tab:hover {
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .verticales-drawer .ant-tabs-tab-active {
@@ -153,7 +153,7 @@
   gap: 8px;
   font-weight: 600;
   margin-bottom: 12px;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .preview-stat {
@@ -338,7 +338,7 @@
   flex-shrink: 0;
   border-radius: var(--radius-md);
   background: var(--accent-primary-soft);
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   font-size: 16px;
 }
 

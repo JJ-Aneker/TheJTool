@@ -126,7 +126,7 @@ export default function Login() {
               setActiveView('recover')
               form.resetFields()
             }}
-            style={{ color: 'var(--accent-primary)', cursor: 'pointer', marginRight: '8px' }}
+            style={{ color: 'var(--accent-primary-text)', cursor: 'pointer', marginRight: '8px' }}
           >
             {t('auth.forgotPassword')}
           </a>
@@ -136,7 +136,7 @@ export default function Login() {
               setActiveView('signup')
               form.resetFields()
             }}
-            style={{ color: 'var(--accent-primary)', cursor: 'pointer', marginLeft: '8px' }}
+            style={{ color: 'var(--accent-primary-text)', cursor: 'pointer', marginLeft: '8px' }}
           >
             {t('auth.createAccountLink')}
           </a>
@@ -245,7 +245,7 @@ export default function Login() {
               setActiveView('login')
               form.resetFields()
             }}
-            style={{ color: 'var(--accent-primary)', cursor: 'pointer' }}
+            style={{ color: 'var(--accent-primary-text)', cursor: 'pointer' }}
           >
             {t('auth.alreadyHaveAccountLink')}
           </a>
@@ -298,7 +298,7 @@ export default function Login() {
               setActiveView('login')
               form.resetFields()
             }}
-            style={{ color: 'var(--accent-primary)', cursor: 'pointer' }}
+            style={{ color: 'var(--accent-primary-text)', cursor: 'pointer' }}
           >
             {t('auth.backToLoginLink')}
           </a>

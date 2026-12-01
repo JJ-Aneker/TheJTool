@@ -1036,7 +1036,7 @@ export default function VerticalesManager() {
               <div style={{
                 fontSize: '14px',
                 fontWeight: 600,
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'

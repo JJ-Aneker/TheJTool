@@ -453,7 +453,7 @@ function CsvImporter({ isOpen, onClose, onImport }) {
             </div>
           ) : (
             <>
-              <div style={{ fontSize: '12px', color: 'var(--accent-primary)', marginBottom: '12px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--accent-primary-text)', marginBottom: '12px' }}>
                 ✓ {total} campos · {preview.categories.length} categoría(s)
               </div>
               <div style={{ display: 'flex', gap: 'var(--gap-md)' }}>
@@ -706,7 +706,7 @@ function FieldRow({ field, onChange, onRemove, allPestañas, onPestañaChange })
           </div>
           {field.tipo === '10' && (
             <div style={{ gridColumn: '1 / -1', marginTop: '8px', padding: '8px', background: 'var(--bg-card)', borderRadius: 'var(--radius-md)' }}>
-              <div style={{ fontSize: '10px', fontWeight: '600', color: 'var(--accent-primary)', marginBottom: '6px', textTransform: 'uppercase' }}>Columnas de tabla</div>
+              <div style={{ fontSize: '10px', fontWeight: '600', color: 'var(--accent-primary-text)', marginBottom: '6px', textTransform: 'uppercase' }}>Columnas de tabla</div>
               {!field.columnas && (onChange({ ...field, columnas: [] }))}
               {(field.columnas || []).map((col, colIdx) => (
                 <div key={col.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '6px', marginBottom: '6px', alignItems: 'center' }}>
@@ -1821,7 +1821,7 @@ function FieldTableComponent({ fields, expandedRows, setExpandedRows, updateFiel
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                color: 'var(--accent-primary)'
+                color: 'var(--accent-primary-text)'
               }}
             >
               {expandedRows[record.rowKey] ? '▲' : '▼'}
@@ -1867,7 +1867,7 @@ function FieldTableComponent({ fields, expandedRows, setExpandedRows, updateFiel
         if (record.field.tipo !== '10' || !expandedRows[rowKey]) return null
         return (
           <div key={`expanded-${record.key}`} style={{ marginBottom: '12px', padding: '12px', background: 'var(--bg-card)', borderRadius: '6px', border: '1px solid var(--border-default)' }}>
-            <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--accent-primary)', marginBottom: '8px', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--accent-primary-text)', marginBottom: '8px', textTransform: 'uppercase' }}>
               📋 Columnas de {record.field.nombre}
             </div>
             {!record.field.columnas && (updateField(record.secIdx, record.fieldIdx, { ...record.field, columnas: [] }))}

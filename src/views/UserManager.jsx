@@ -714,7 +714,7 @@ export default function UserManager() {
               </div>
               <div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>Email</div>
-                <div style={{ fontSize: '14px', fontWeight: '500', color: 'var(--accent-primary)' }}>{selectedUser.email}</div>
+                <div style={{ fontSize: '14px', fontWeight: '500', color: 'var(--accent-primary-text)' }}>{selectedUser.email}</div>
               </div>
               <div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>ID</div>

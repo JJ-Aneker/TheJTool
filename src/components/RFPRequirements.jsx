@@ -32,9 +32,11 @@ function NotesCell({ record, onSave }) {
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
       placeholder="Añadir nota"
-      aria-label={`Notas del requisito: ${record.requirement_text}`}
+      aria-label={`Notas: ${record.requirement_text?.slice(0, 60)}`}
+      variant="borderless"
+      className="rfp-inline-notes"
       size="small"
-      autoSize={{ minRows: 1, maxRows: 3 }}
+      autoSize={{ minRows: 1, maxRows: 6 }}
     />
   )
 }
@@ -46,9 +48,19 @@ const EFFORT_CONFIG = {
   muy_alto: { label: '> 10 días' }
 }
 
-export default function RFPRequirements({ rfpId }) {
+const shortText = (text, max = 60) => (text && text.length > max ? `${text.slice(0, max)}…` : text || '')
+
+const summarize = (reqs) => ({
+  total: reqs.length,
+  nativo: reqs.filter(r => r.therefore_coverage === 'nativo').length,
+  desarrollo: reqs.filter(r => r.therefore_coverage === 'desarrollo').length,
+  alto_esfuerzo: reqs.filter(r => r.effort_level === 'alto' || r.effort_level === 'muy_alto').length
+})
+
+export default function RFPRequirements({ rfpId, onSummaryChange }) {
   const [loading, setLoading] = useState(true)
   const [requirements, setRequirements] = useState([])
+  const [saveState, setSaveState] = useState('idle')
 
   useEffect(() => {
     loadRequirements()
@@ -72,7 +84,9 @@ export default function RFPRequirements({ rfpId }) {
 
   const handleUpdate = async (id, field, value) => {
     const previous = requirements
-    setRequirements(reqs => reqs.map(r => (r.id === id ? { ...r, [field]: value } : r)))
+    const next = requirements.map(r => (r.id === id ? { ...r, [field]: value } : r))
+    setRequirements(next)
+    setSaveState('saving')
     try {
       const { data: { session } } = await supabase.auth.getSession()
       await axios.put(`/api/rfp-requirements/${id}`, {
@@ -80,21 +94,38 @@ export default function RFPRequirements({ rfpId }) {
       }, {
         headers: { Authorization: `Bearer ${session.access_token}` }
       })
+      setSaveState('saved')
+      if (field === 'therefore_coverage' || field === 'effort_level') onSummaryChange?.(summarize(next))
     } catch (error) {
       console.error('Error updating requirement:', error)
       setRequirements(previous)
+      setSaveState('error')
       message.error('No se pudo guardar el cambio: ' + (error.response?.data?.error || error.message))
     }
   }
 
+  const inlineSelect = (record, field, value, options, label) => (
+    <Select
+      value={value}
+      onChange={(v) => handleUpdate(record.id, field, v)}
+      options={options}
+      aria-label={`${label}: ${shortText(record.requirement_text)}`}
+      variant="borderless"
+      className="rfp-inline-select"
+      size="small"
+      style={{ width: '100%' }}
+      popupMatchSelectWidth={false}
+    />
+  )
+
   const columns = [
     {
-      title: '#',
+      title: 'Prioridad',
       dataIndex: 'priority',
       key: 'priority',
-      width: 60,
+      width: 90,
       render: (priority) => (
-        <Tag color={priority >= 8 ? 'red' : priority >= 5 ? 'orange' : 'blue'}>
+        <Tag color={priority >= 8 ? 'red' : priority >= 5 ? 'orange' : 'blue'} aria-label={`Prioridad ${priority} de 10`}>
           {priority}
         </Tag>
       ),
@@ -110,39 +141,22 @@ export default function RFPRequirements({ rfpId }) {
       title: 'Categoría',
       dataIndex: 'category',
       key: 'category',
-      width: 140,
+      width: 150,
       filters: CATEGORIES.map(c => ({ text: c, value: c })),
       onFilter: (value, record) => record.category === value,
-      render: (category, record) => (
-        <Select
-          value={category}
-          onChange={(value) => handleUpdate(record.id, 'category', value)}
-          options={CATEGORIES.map(c => ({ value: c, label: c }))}
-          aria-label="Categoría"
-          size="small"
-          style={{ width: '100%' }}
-        />
-      )
+      render: (category, record) => inlineSelect(record, 'category', category, CATEGORIES.map(c => ({ value: c, label: c })), 'Categoría')
     },
     {
       title: 'Cobertura Therefore™',
       dataIndex: 'therefore_coverage',
       key: 'therefore_coverage',
-      width: 150,
-      filters: Object.keys(COVERAGE_CONFIG).map(k => ({
-        text: COVERAGE_CONFIG[k].label,
-        value: k
-      })),
+      width: 160,
+      filters: Object.keys(COVERAGE_CONFIG).map(k => ({ text: COVERAGE_CONFIG[k].label, value: k })),
       onFilter: (value, record) => record.therefore_coverage === value,
-      render: (coverage, record) => (
-        <Select
-          value={coverage}
-          onChange={(value) => handleUpdate(record.id, 'therefore_coverage', value)}
-          options={Object.entries(COVERAGE_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
-          aria-label="Cobertura en Therefore™"
-          size="small"
-          style={{ width: '100%' }}
-        />
+      render: (coverage, record) => inlineSelect(
+        record, 'therefore_coverage', coverage,
+        Object.entries(COVERAGE_CONFIG).map(([value, c]) => ({ value, label: c.label })),
+        'Cobertura en Therefore™'
       )
     },
     {
@@ -150,55 +164,49 @@ export default function RFPRequirements({ rfpId }) {
       dataIndex: 'effort_level',
       key: 'effort_level',
       width: 130,
-      filters: Object.keys(EFFORT_CONFIG).map(k => ({
-        text: EFFORT_CONFIG[k].label,
-        value: k
-      })),
+      filters: Object.keys(EFFORT_CONFIG).map(k => ({ text: EFFORT_CONFIG[k].label, value: k })),
       onFilter: (value, record) => record.effort_level === value,
-      render: (effort, record) => (
-        <Select
-          value={effort}
-          onChange={(value) => handleUpdate(record.id, 'effort_level', value)}
-          options={Object.entries(EFFORT_CONFIG).map(([value, e]) => ({ value, label: e.label }))}
-          aria-label="Esfuerzo estimado"
-          size="small"
-          style={{ width: '100%' }}
-        />
+      render: (effort, record) => inlineSelect(
+        record, 'effort_level', effort,
+        Object.entries(EFFORT_CONFIG).map(([value, e]) => ({ value, label: e.label })),
+        'Esfuerzo estimado'
       )
     },
     {
       title: 'Notas',
       dataIndex: 'notes',
       key: 'notes',
-      width: 280,
+      width: 300,
       render: (_, record) => <NotesCell record={record} onSave={handleUpdate} />
     }
   ]
 
-  // Calcular resumen
-  const summary = {
-    total: requirements.length,
-    nativo: requirements.filter(r => r.therefore_coverage === 'nativo').length,
-    desarrollo: requirements.filter(r => r.therefore_coverage === 'desarrollo').length,
-    alto_esfuerzo: requirements.filter(r => r.effort_level === 'alto' || r.effort_level === 'muy_alto').length
-  }
+  const summary = summarize(requirements)
+
+  const saveLabel = {
+    idle: '',
+    saving: 'Guardando…',
+    saved: 'Cambios guardados',
+    error: 'No se guardó el último cambio'
+  }[saveState]
 
   return (
     <Card
       title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <FileSearchOutlined />
+        <div className="rfp-card-title">
+          <FileSearchOutlined aria-hidden="true" />
           <span>Requisitos técnicos</span>
         </div>
       }
+      extra={<span className={`rfp-save-state is-${saveState}`} role="status" aria-live="polite">{saveLabel}</span>}
     >
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '40px' }}>
+        <div className="rfp-loading">
           <Spin />
         </div>
       ) : requirements.length === 0 ? (
         <Empty
-          description="Esta RFP no tiene requisitos extraídos. Si el análisis falló, usa «Reanalizar» en la lista de RFPs."
+          description="Esta RFP no tiene requisitos extraídos. Si el análisis falló, vuelve a la lista y pulsa «Reanalizar» en el menú de la RFP."
           image={Empty.PRESENTED_IMAGE_SIMPLE}
         />
       ) : (
@@ -222,13 +230,19 @@ export default function RFPRequirements({ rfpId }) {
             </div>
           </dl>
 
+          <p className="rfp-req-legend">
+            <strong>Cobertura:</strong> Nativo = Therefore™ lo incluye de serie · Integración = hay que conectarlo con
+            otro sistema · Desarrollo = hay que programarlo · No aplica = fuera del alcance de un DMS.
+            Haz clic en un valor para cambiarlo; se guarda al momento.
+          </p>
+
           <Table
             columns={columns}
             dataSource={requirements}
             rowKey="id"
             size="small"
-            pagination={{ pageSize: 20 }}
-            scroll={{ x: 1200 }}
+            pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
+            scroll={{ x: 1210 }}
           />
         </>
       )}

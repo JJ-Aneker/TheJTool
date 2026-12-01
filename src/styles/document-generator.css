@@ -52,7 +52,7 @@
 }
 .dg-step.is-current { color: var(--text-primary); font-weight: 500; }
 .dg-step.is-current .dg-step-num { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
-.dg-step.is-done .dg-step-num { background: var(--accent-primary-soft); border-color: transparent; color: var(--accent-primary); }
+.dg-step.is-done .dg-step-num { background: var(--accent-primary-soft); border-color: transparent; color: var(--accent-primary-text); }
 .dg-steps-hint { margin-left: auto; font-size: 13px; color: var(--text-secondary); }
 
 /* ── Progreso ────────────────────────────────────────── */
@@ -113,7 +113,7 @@
 .dg-dragger.ant-upload-wrapper .ant-upload-drag:hover { border-color: var(--accent-primary); }
 .dg-dragger .ant-upload-btn { padding: 20px 12px !important; }
 .dg-dragger .ant-upload-drag-container { display: flex !important; flex-direction: column; align-items: center; gap: 4px; }
-.dg-dragger-icon { font-size: 22px; color: var(--accent-primary); }
+.dg-dragger-icon { font-size: 22px; color: var(--accent-primary-text); }
 .dg-dragger-title { font-size: 13.5px; font-weight: 500; color: var(--text-primary); }
 .dg-dragger-sub { font-size: 12.5px; color: var(--text-secondary); }
 
@@ -379,7 +379,7 @@
   border-radius: 8px;
   background: var(--bg-hover);
 }
-.dg-done-file-icon { font-size: 20px; color: var(--accent-primary); }
+.dg-done-file-icon { font-size: 20px; color: var(--accent-primary-text); }
 .dg-done-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 13px; }
 .dg-done-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dg-done-actions .btn-default { display: inline-flex; align-items: center; gap: 6px; }

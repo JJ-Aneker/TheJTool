@@ -343,9 +343,23 @@ router.get('/analyze-rfp/:id', async (req, res) => {
       return res.status(500).json({ error: sectionsError.message })
     }
 
+    const [{ data: reqs }, { data: scoring }] = await Promise.all([
+      supabase.from('rfp_requirements').select('therefore_coverage, effort_level').eq('rfp_id', id),
+      supabase.from('rfp_scoring').select('score_total, recommendation').eq('rfp_id', id).maybeSingle()
+    ])
+
+    const requirements_summary = {
+      total: reqs?.length || 0,
+      nativo: reqs?.filter(r => r.therefore_coverage === 'nativo').length || 0,
+      desarrollo: reqs?.filter(r => r.therefore_coverage === 'desarrollo').length || 0,
+      alto_esfuerzo: reqs?.filter(r => r.effort_level === 'alto' || r.effort_level === 'muy_alto').length || 0
+    }
+
     res.json({
       ...rfp,
-      sections
+      sections,
+      requirements_summary,
+      scoring: scoring || null
     })
   } catch (error) {
     console.error('Error fetching RFP:', error)
@@ -888,9 +902,9 @@ router.patch('/rfp-status/:id', async (req, res) => {
     if (status) updateData.status = status
     if (decision) {
       updateData.decision = decision
-      updateData.decision_date = new Date().toISOString()
+      updateData.decision_date = decision === 'pending' ? null : new Date().toISOString()
     }
-    if (decision_reason) updateData.decision_reason = decision_reason
+    if (decision_reason !== undefined) updateData.decision_reason = decision_reason || null
 
     const { data, error } = await supabase
       .from('rfp_analyses')
@@ -1590,10 +1604,34 @@ router.put('/rfp-requirements/:id', async (req, res) => {
 // SCORING - Sistema de puntuación automática
 // ============================================================================
 
+// Sends the error response itself and returns null when the caller can't access the RFP
+async function requireRfpOwner(req, res, rfpId) {
+  const authHeader = req.headers.authorization
+  if (!authHeader) {
+    res.status(401).json({ error: 'No autorizado' })
+    return null
+  }
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''))
+  if (userError || !user) {
+    res.status(401).json({ error: 'Token inválido' })
+    return null
+  }
+
+  const { data: rfp } = await supabase.from('rfp_analyses').select('user_id').eq('id', rfpId).maybeSingle()
+  if (!rfp || rfp.user_id !== user.id) {
+    res.status(404).json({ error: 'RFP no encontrada' })
+    return null
+  }
+
+  return user
+}
+
 // GET /api/rfp-scoring/:rfpId - Obtener scoring de una RFP
 router.get('/rfp-scoring/:rfpId', async (req, res) => {
   try {
     const { rfpId } = req.params
+    if (!(await requireRfpOwner(req, res, rfpId))) return
 
     const { data, error } = await supabase
       .from('rfp_scoring')
@@ -1613,6 +1651,7 @@ router.get('/rfp-scoring/:rfpId', async (req, res) => {
 router.post('/rfp-scoring', async (req, res) => {
   try {
     const { rfp_id, viabilidad_tecnica, margen_esperado, expertise_equipo, riesgo_contractual, timeline_factible, notes } = req.body
+    if (!(await requireRfpOwner(req, res, rfp_id))) return
 
     const { data, error } = await supabase
       .from('rfp_scoring')

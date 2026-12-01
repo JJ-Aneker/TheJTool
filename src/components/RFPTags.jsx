@@ -169,12 +169,13 @@ export default function RFPTags({ rfpId, currentTags = [], onTagsChange }) {
 
       <Select
         size="small"
-        placeholder={<><TagOutlined /> Añadir tag</>}
+        placeholder={<><TagOutlined aria-hidden="true" /> Añadir tag</>}
+        aria-label="Añadir tag a la RFP"
         style={{ minWidth: 120 }}
         onChange={handleAssignTag}
         value={null}
         loading={loading}
-        dropdownRender={menu => (
+        popupRender={menu => (
           <>
             {menu}
             {availableTags.length > 0 && <div style={{ borderTop: '1px solid var(--border-default)', margin: '4px 0' }} />}

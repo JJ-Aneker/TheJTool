@@ -218,7 +218,7 @@ function AppContent() {
           label: (
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between', minWidth: 150 }}>
               {item.label}
-              {themeMode === mode && <CheckOutlined style={{ color: 'var(--accent-primary)' }} />}
+              {themeMode === mode && <CheckOutlined style={{ color: 'var(--accent-primary-text)' }} />}
             </span>
           ),
           onClick: () => setThemeMode(mode)
@@ -294,7 +294,7 @@ function AppContent() {
             <>
               <div style={{ flex: 1, marginLeft: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
                 <span style={{ color: 'var(--sidebar-fg-active)', fontSize: '30px', fontWeight: '600', lineHeight: '1' }}>theJay</span>
-                <span style={{ color: 'var(--accent-primary)', fontSize: '11px', letterSpacing: '6.5px', lineHeight: '1' }}>······</span>
+                <span style={{ color: 'var(--accent-primary-text)', fontSize: '11px', letterSpacing: '6.5px', lineHeight: '1' }}>······</span>
               </div>
               <button
                 onClick={() => isMobile ? setMobileOpen(false) : handleSidebarToggle(true)}

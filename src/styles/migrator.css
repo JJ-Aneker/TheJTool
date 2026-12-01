@@ -61,7 +61,7 @@
 }
 .mg-step.is-current { color: var(--text-primary); font-weight: 500; }
 .mg-step.is-current .mg-step-num { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
-.mg-step.is-done .mg-step-num { background: var(--accent-primary-soft); border-color: transparent; color: var(--accent-primary); }
+.mg-step.is-done .mg-step-num { background: var(--accent-primary-soft); border-color: transparent; color: var(--accent-primary-text); }
 
 /* Tarjetas */
 .mg-card { border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-card); min-width: 0; }
@@ -105,7 +105,7 @@
 }
 .mg-mode:hover { background: var(--bg-hover); }
 .mg-mode.is-selected { border-color: var(--accent-primary); background: var(--accent-primary-soft); }
-.mg-mode-icon { grid-row: 1 / 3; font-size: 18px; color: var(--accent-primary); margin-top: 2px; }
+.mg-mode-icon { grid-row: 1 / 3; font-size: 18px; color: var(--accent-primary-text); margin-top: 2px; }
 .mg-mode-title { font-size: 14px; font-weight: 500; }
 .mg-mode-desc { font-size: 12.5px; color: var(--text-secondary); }
 

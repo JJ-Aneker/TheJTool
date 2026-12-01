@@ -19,7 +19,7 @@
 .eform-title {
   font-size: 20px;
   font-weight: 700;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   letter-spacing: -0.3px;
   margin: 0;
 }
@@ -116,7 +116,7 @@
 .eform-btn.active {
   border-color: var(--accent-primary) !important;
   background: var(--accent-primary-soft) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-primary-text) !important;
 }
 
 .eform-btn-primary {
@@ -222,13 +222,13 @@
 .eform-btn-col.active {
   border-color: var(--accent-primary);
   background: rgba(54, 99, 255, 0.15);
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .eform-badge {
   font-size: 10px;
   background: rgba(54, 99, 255, 0.12);
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   padding: 2px 7px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(54, 99, 255, 0.2);
@@ -246,7 +246,7 @@
 }
 
 .eform-toggle[data-on="true"] {
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .eform-toggle-switch {
@@ -357,7 +357,7 @@
 
 .eform-section-name {
   font-size: 11px;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   font-weight: 600;
   margin-bottom: 4px;
 }
@@ -406,7 +406,7 @@
 
 .eform-section-name {
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   flex: 1;
 }
 
@@ -739,7 +739,7 @@
 .eform-section-header-row {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   font-weight: 600;
   text-transform: uppercase;
   padding: 8px;

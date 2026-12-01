@@ -1,7 +1,7 @@
-// Componente de Scoring para RFP Analyzer
-import { useState, useEffect } from 'react'
-import { Card, Slider, Button, Input, Progress, Tag, Spin } from 'antd'
-import { TrophyOutlined, SaveOutlined, CheckCircleFilled, MinusCircleFilled, CloseCircleFilled } from '@ant-design/icons'
+// Puntuación go/no-go de una RFP (valoración manual del equipo, guardado automático)
+import { useState, useEffect, useRef } from 'react'
+import { Card, Slider, Input, Progress, Tag, Spin, Button } from 'antd'
+import { TrophyOutlined, CheckCircleFilled, MinusCircleFilled, CloseCircleFilled } from '@ant-design/icons'
 import { supabase } from '../config/supabaseClient'
 import { message } from '../utils/message'
 import axios from 'axios'
@@ -9,43 +9,34 @@ import axios from 'axios'
 const { TextArea } = Input
 
 const SCORE_COMPONENTS = [
-  { key: 'viabilidad_tecnica', label: 'Viabilidad técnica', weight: 0.30 },
-  { key: 'margen_esperado', label: 'Margen esperado', weight: 0.25 },
-  { key: 'expertise_equipo', label: 'Expertise del equipo', weight: 0.20 },
-  { key: 'riesgo_contractual', label: 'Riesgo contractual', weight: 0.15 },
-  { key: 'timeline_factible', label: 'Plazos factibles', weight: 0.10 }
+  { key: 'viabilidad_tecnica', label: 'Viabilidad técnica', weight: 0.30, hint: '¿Cubre Therefore™ lo que pide el pliego? 100 = encaje total.' },
+  { key: 'margen_esperado', label: 'Margen esperado', weight: 0.25, hint: 'Rentabilidad prevista del proyecto. 100 = margen muy bueno.' },
+  { key: 'expertise_equipo', label: 'Expertise del equipo', weight: 0.20, hint: 'Experiencia del equipo en proyectos parecidos. 100 = experiencia probada.' },
+  { key: 'riesgo_contractual', label: 'Riesgo contractual', weight: 0.15, hint: '100 = cláusulas asumibles; 0 = penalizaciones o garantías inaceptables.' },
+  { key: 'timeline_factible', label: 'Plazos factibles', weight: 0.10, hint: '100 = plazos holgados; 0 = imposibles de cumplir.' }
 ]
 
-export default function RFPScoring({ rfpId }) {
+const VIABILITY_PRESET = { alta: 80, media: 50, baja: 20 }
+
+const EMPTY_SCORES = SCORE_COMPONENTS.reduce((acc, c) => ({ ...acc, [c.key]: null }), { notes: '' })
+
+const RECOMMENDATION = {
+  go: { label: 'Go', className: 'is-go', icon: <CheckCircleFilled /> },
+  review: { label: 'Revisar', className: 'is-review', icon: <MinusCircleFilled /> },
+  no_go: { label: 'No-go', className: 'is-nogo', icon: <CloseCircleFilled /> }
+}
+
+export default function RFPScoring({ rfpId, viability, onSaved }) {
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [scores, setScores] = useState({
-    viabilidad_tecnica: 50,
-    margen_esperado: 50,
-    expertise_equipo: 50,
-    riesgo_contractual: 50,
-    timeline_factible: 50,
-    notes: ''
-  })
-  const [totalScore, setTotalScore] = useState(0)
-  const [recommendation, setRecommendation] = useState('review')
+  const [saveState, setSaveState] = useState('idle')
+  const [scores, setScores] = useState(EMPTY_SCORES)
+  const [prefilled, setPrefilled] = useState(false)
+  const latest = useRef(scores)
+  latest.current = scores
 
   useEffect(() => {
     loadScoring()
   }, [rfpId])
-
-  useEffect(() => {
-    // Calcular score total
-    const total = SCORE_COMPONENTS.reduce((sum, comp) => {
-      return sum + (scores[comp.key] * comp.weight)
-    }, 0)
-    setTotalScore(Math.round(total * 100) / 100)
-
-    // Determinar recomendación
-    if (total >= 70) setRecommendation('go')
-    else if (total >= 50) setRecommendation('review')
-    else setRecommendation('no_go')
-  }, [scores])
 
   const loadScoring = async () => {
     try {
@@ -56,133 +47,153 @@ export default function RFPScoring({ rfpId }) {
       })
 
       if (response.data) {
-        setScores({
-          viabilidad_tecnica: response.data.viabilidad_tecnica || 50,
-          margen_esperado: response.data.margen_esperado || 50,
-          expertise_equipo: response.data.expertise_equipo || 50,
-          riesgo_contractual: response.data.riesgo_contractual || 50,
-          timeline_factible: response.data.timeline_factible || 50,
-          notes: response.data.notes || ''
+        const loaded = { notes: response.data.notes ?? '' }
+        SCORE_COMPONENTS.forEach(c => {
+          loaded[c.key] = response.data[c.key] == null ? null : Number(response.data[c.key])
         })
+        setScores(loaded)
+        setPrefilled(false)
+      } else if (VIABILITY_PRESET[viability] != null) {
+        setScores({ ...EMPTY_SCORES, viabilidad_tecnica: VIABILITY_PRESET[viability] })
+        setPrefilled(true)
+      } else {
+        setScores(EMPTY_SCORES)
       }
     } catch (error) {
       console.error('Error loading scoring:', error)
+      message.error('No se pudo cargar la puntuación: ' + (error.response?.data?.error || error.message))
     } finally {
       setLoading(false)
     }
   }
 
-  const handleSave = async () => {
+  const save = async (next) => {
     try {
-      setSaving(true)
+      setSaveState('saving')
       const { data: { session } } = await supabase.auth.getSession()
-      await axios.post('/api/rfp-scoring', {
-        rfp_id: rfpId,
-        ...scores
-      }, {
+      const response = await axios.post('/api/rfp-scoring', { rfp_id: rfpId, ...next }, {
         headers: { Authorization: `Bearer ${session.access_token}` }
       })
-
-      message.success('Scoring guardado')
+      setSaveState('saved')
+      setPrefilled(false)
+      onSaved?.({ score_total: response.data.score_total, recommendation: response.data.recommendation })
     } catch (error) {
       console.error('Error saving scoring:', error)
-      message.error('Error al guardar scoring')
-    } finally {
-      setSaving(false)
+      setSaveState('error')
+      message.error('No se pudo guardar la puntuación: ' + (error.response?.data?.error || error.message))
     }
   }
 
-  const getRecommendationConfig = () => {
-    if (recommendation === 'go') return { label: 'GO', className: 'is-go', icon: <CheckCircleFilled /> }
-    if (recommendation === 'review') return { label: 'Revisar', className: 'is-review', icon: <MinusCircleFilled /> }
-    return { label: 'NO-GO', className: 'is-nogo', icon: <CloseCircleFilled /> }
-  }
+  const setValue = (key, value) => setScores(s => ({ ...s, [key]: value }))
+  const commit = () => save(latest.current)
 
-  const recConfig = getRecommendationConfig()
+  const pending = SCORE_COMPONENTS.filter(c => scores[c.key] == null)
+  const complete = pending.length === 0
+  const total = complete
+    ? Math.round(SCORE_COMPONENTS.reduce((sum, c) => sum + scores[c.key] * c.weight, 0) * 100) / 100
+    : null
+  const recKey = total == null ? null : total >= 70 ? 'go' : total >= 50 ? 'review' : 'no_go'
+  const rec = recKey ? RECOMMENDATION[recKey] : null
+
+  const saveLabel = {
+    idle: '',
+    saving: 'Guardando…',
+    saved: 'Cambios guardados',
+    error: 'No se guardó el último cambio'
+  }[saveState]
 
   if (loading) return <Card><Spin /></Card>
 
   return (
     <Card
       title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <TrophyOutlined />
-          <span>Sistema de Scoring Automático</span>
+        <div className="rfp-card-title">
+          <TrophyOutlined aria-hidden="true" />
+          <span>Puntuación go/no-go</span>
         </div>
       }
-      extra={
-        <Button
-          type="primary"
-          icon={<SaveOutlined />}
-          onClick={handleSave}
-          loading={saving}
-        >
-          Guardar
-        </Button>
-      }
+      extra={<span className={`rfp-save-state is-${saveState}`} role="status" aria-live="polite">{saveLabel}</span>}
     >
-      <div className={`rfp-score-verdict ${recConfig.className}`} role="status" aria-live="polite">
+      <p className="rfp-score-intro">
+        Valora cada criterio de 0 a 100 (100 es siempre lo más favorable). La recomendación se calcula con los pesos
+        indicados: Go desde 70, Revisar desde 50. Los cambios se guardan solos.
+      </p>
+
+      <div className={`rfp-score-verdict ${rec ? rec.className : 'is-empty'}`} role="status" aria-live="polite">
         <div className="rfp-score-total">
-          <strong>{totalScore}</strong>
+          <strong>{total == null ? '—' : total}</strong>
           <span>Puntuación total sobre 100</span>
         </div>
         <div className="rfp-score-label">
-          <strong>
-            <span aria-hidden="true">{recConfig.icon}</span>
-            Recomendación: {recConfig.label}
-          </strong>
-          <Progress percent={totalScore} showInfo={false} aria-hidden="true" />
+          {rec ? (
+            <strong>
+              <span aria-hidden="true">{rec.icon}</span>
+              Recomendación: {rec.label}
+            </strong>
+          ) : (
+            <strong className="is-empty">
+              {pending.length === SCORE_COMPONENTS.length
+                ? 'Sin puntuar'
+                : `Faltan ${pending.length} ${pending.length === 1 ? 'criterio' : 'criterios'} por valorar`}
+            </strong>
+          )}
+          <Progress percent={total ?? 0} showInfo={false} aria-hidden="true" />
         </div>
       </div>
 
-      {/* Componentes del Score */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {SCORE_COMPONENTS.map(comp => (
-          <div key={comp.key}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              marginBottom: 8,
-              alignItems: 'center'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontWeight: 500, fontSize: 13 }}>{comp.label}</span>
-                <Tag color="blue" style={{ fontSize: 10 }}>
-                  {(comp.weight * 100)}% peso
-                </Tag>
+      {prefilled && (
+        <p className="rfp-score-prefill">
+          La viabilidad técnica parte de la valoración de la IA («{viability}»). Ajústala si no estás de acuerdo.
+        </p>
+      )}
+
+      <div className="rfp-score-list">
+        {SCORE_COMPONENTS.map(comp => {
+          const value = scores[comp.key]
+          const labelId = `rfp-score-${comp.key}`
+          return (
+            <div key={comp.key} className="rfp-score-item">
+              <div className="rfp-score-head">
+                <div className="rfp-score-name">
+                  <span id={labelId}>{comp.label}</span>
+                  <Tag>{comp.weight * 100}% del total</Tag>
+                </div>
+                <span className={`rfp-score-value ${value == null ? 'is-empty' : ''}`}>
+                  {value == null ? 'Sin valorar' : value}
+                </span>
               </div>
-              <span className="rfp-score-value">
-                {scores[comp.key]}
-              </span>
+              <p className="rfp-score-hint">{comp.hint}</p>
+              <div className="rfp-score-control">
+                <Slider
+                  min={0}
+                  max={100}
+                  value={value ?? 50}
+                  className={value == null ? 'is-unset' : ''}
+                  onChange={(v) => setValue(comp.key, v)}
+                  onChangeComplete={commit}
+                  ariaLabelledByForHandle={labelId}
+                  tooltip={{ formatter: (v) => `${v} pts` }}
+                />
+                {value == null && (
+                  <Button size="small" onClick={() => { setValue(comp.key, 50); setTimeout(commit) }}>
+                    Valorar
+                  </Button>
+                )}
+              </div>
             </div>
-            <Slider
-              min={0}
-              max={100}
-              value={scores[comp.key]}
-              onChange={(value) => setScores({ ...scores, [comp.key]: value })}
-              ariaLabelForHandle={comp.label}
-              tooltip={{
-                formatter: (value) => `${value} pts`
-              }}
-            />
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-              Contribuye {Math.round(scores[comp.key] * comp.weight * 100) / 100} pts al total
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
-      {/* Notas */}
-      <div style={{ marginTop: 20 }}>
-        <label htmlFor="rfp-score-notes" style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 6 }}>
-          Notas del Análisis
-        </label>
+      <div className="rfp-score-notes">
+        <label htmlFor="rfp-score-notes" className="rfp-label">Notas de la valoración</label>
         <TextArea
           id="rfp-score-notes"
           rows={3}
           value={scores.notes}
-          onChange={e => setScores({ ...scores, notes: e.target.value })}
-          placeholder="Justificación del scoring, consideraciones adicionales..."
+          onChange={e => setValue('notes', e.target.value)}
+          onBlur={commit}
+          placeholder="Por qué se ha puntuado así, dudas a confirmar con el cliente…"
         />
       </div>
     </Card>

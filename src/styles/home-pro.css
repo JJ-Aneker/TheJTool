@@ -553,7 +553,7 @@
 
 .activity-text strong {
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
 }
 
 .activity-time {

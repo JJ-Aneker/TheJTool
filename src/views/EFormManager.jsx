@@ -133,7 +133,7 @@ export default function EFormManager() {
               message.info('Función en desarrollo')
             }}
             title="Editar"
-            style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--accent-primary)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--accent-primary-text)' }}
           >
             <EditOutlined style={{ fontSize: '12px' }} />
           </button>

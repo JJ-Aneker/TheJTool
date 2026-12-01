@@ -21,7 +21,7 @@
 .category-title {
   font-size: 20px;
   font-weight: 700;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   letter-spacing: -0.3px;
   margin: 0;
 }
@@ -155,7 +155,7 @@ select option {
 .category-btn.active {
   border-color: var(--accent-primary) !important;
   background: rgba(54, 99, 255, 0.15) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-primary-text) !important;
 }
 
 .category-btn-primary {
@@ -422,7 +422,7 @@ select option {
   font-weight: 600;
   background: rgba(54, 99, 255, 0.15) !important;
   border: 1px solid var(--accent-primary) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-primary-text) !important;
 }
 
 .category-tab-button:hover:not(.active) {
@@ -520,7 +520,7 @@ select option {
 
 .ant-select-item-option-selected {
   background: rgba(54, 99, 255, 0.1) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-primary-text) !important;
 }
 
 /* Input */
@@ -567,7 +567,7 @@ select option {
 }
 
 .ant-alert-info .ant-alert-message {
-  color: var(--accent-primary) !important;
+  color: var(--accent-primary-text) !important;
 }
 
 .ant-alert-warning {
@@ -683,7 +683,7 @@ select option {
 }
 
 .ant-tabs-tab-active {
-  color: var(--accent-primary) !important;
+  color: var(--accent-primary-text) !important;
 }
 
 .ant-tabs-ink-bar {

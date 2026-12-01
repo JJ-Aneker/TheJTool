@@ -501,7 +501,7 @@ function UsageTable({ data, isUser = false, isModel = false }) {
               <td style={{ padding: '8px', textAlign: 'right' }}>{row.calls}</td>
               <td style={{ padding: '8px', textAlign: 'right' }}>{row.inputTokens?.toLocaleString()}</td>
               <td style={{ padding: '8px', textAlign: 'right' }}>{row.outputTokens?.toLocaleString()}</td>
-              <td style={{ padding: '8px', textAlign: 'right', fontWeight: 500, color: 'var(--accent-primary)' }}>
+              <td style={{ padding: '8px', textAlign: 'right', fontWeight: 500, color: 'var(--accent-primary-text)' }}>
                 ${row.cost?.toFixed(4)}
               </td>
             </tr>

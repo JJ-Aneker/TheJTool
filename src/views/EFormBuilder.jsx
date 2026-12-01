@@ -467,7 +467,7 @@ function CsvImporter({ isOpen, onClose, onImport }) {
             </div>
           ) : (
             <>
-              <div style={{ fontSize: '12px', color: 'var(--accent-primary)', marginBottom: '12px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--accent-primary-text)', marginBottom: '12px' }}>
                 ✓ {total} campos · {preview.sections.length} panel(es)
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
