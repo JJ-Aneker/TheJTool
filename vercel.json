@@ -11,7 +11,7 @@
       "memory": 1024
     },
     "api/analyze.js": {
-      "maxDuration": 120,
+      "maxDuration": 300,
       "memory": 1024
     },
     "api/bedrock.js": {

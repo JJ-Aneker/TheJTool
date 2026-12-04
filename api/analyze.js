@@ -14,7 +14,7 @@ import { EFDT_STYLE_GUIDE, QUALITY_CHECKLIST, PROMPTS_ENHANCEMENT } from './_lib
 import { DOCUMENT_EJEMPLOS, formatearEjemplosParaPrompt } from './_lib/knowledge/document_ejemplos.js'
 
 export const config = {
-  maxDuration: 120,
+  maxDuration: 300,
   api: {
     bodyParser: {
       sizeLimit: '4mb'

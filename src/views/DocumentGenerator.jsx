@@ -24,6 +24,18 @@ const { Dragger } = Upload
 
 const TIPOS_DOC = getDocumentTypeOptions()
 const DEFAULT_RATE = 800
+
+// Lee la respuesta de la API. Vercel responde en texto plano a 413 y 504,
+// así que no se puede asumir JSON.
+async function readApiResponse(res, fallback) {
+  const raw = await res.text()
+  let data = null
+  try { data = raw ? JSON.parse(raw) : null } catch { /* respuesta no JSON */ }
+  if (res.ok && data && !data.error) return data
+  if (res.status === 413) throw new Error('La petición es demasiado grande (más de 4,5 MB). Prueba con menos documentos o más pequeños.')
+  if (res.status === 504) throw new Error('La IA ha tardado demasiado en responder. Vuelve a intentarlo; si se repite, divide el briefing en partes.')
+  throw new Error(data?.error || `${fallback} (HTTP ${res.status})`)
+}
 const IVA = 0.21
 
 const STEPS = [
@@ -288,9 +300,9 @@ export default function DocumentGenerator() {
         vertical: vertical || 'generico',
         tipoDoc,
         extraInstructions: finalInstructions,
-        files: files.map(f => ({ name: f.name, type: f.type, storageUrl: f.storageUrl, textContent: f.textContent })),
-        portada: portada ? { name: portada.name, storageUrl: portada.storageUrl || null, base64: portada.base64, width: portada.width, height: portada.height } : null,
-        useDefaultPortada
+        // El servidor descarga cada fichero desde Storage; el texto solo hace falta si no hay URL.
+        // La portada no se envía: el análisis no la usa y un PNG A4 supera el límite de 4,5 MB de Vercel.
+        files: files.map(f => ({ name: f.name, type: f.type, storageUrl: f.storageUrl, textContent: f.storageUrl ? null : f.textContent }))
       }
 
       // Se comprime para no superar el límite de 4,5 MB de Vercel
@@ -305,8 +317,7 @@ export default function DocumentGenerator() {
       })
       clearInterval(progressInterval)
       setAnalysisProgress(100)
-      const data = await res.json()
-      if (!res.ok || data.error) throw new Error(data.error || 'No se pudo analizar el briefing')
+      const data = await readApiResponse(res, 'No se pudo analizar el briefing')
 
       const rate = rateForVertical(data.data?.proyecto?.vertical || vertical)
       setProjectData({ ...data.data, estimacion: recalcEstimacion(data.data?.estimacion, rate) })
@@ -364,8 +375,7 @@ export default function DocumentGenerator() {
           files: []
         })
       })
-      const data = await res.json()
-      if (!res.ok || data.error) throw new Error(data.error || 'La IA no pudo aplicar los cambios')
+      const data = await readApiResponse(res, 'La IA no pudo aplicar los cambios')
       setUndoState({ data: projectData, instruction })
       setProjectData({ ...data.data, estimacion: recalcEstimacion(data.data?.estimacion, rate) })
       setAiOpen(false)
@@ -409,12 +419,12 @@ export default function DocumentGenerator() {
         body: JSON.stringify({
           projectData,
           tipoDoc,
-          portada: portada ? { storageUrl: portada.storageUrl || null, base64: portada.base64, width: portada.width, height: portada.height } : null,
+          // Con URL de Storage el servidor descarga la imagen; el base64 solo viaja si no la hay
+          portada: portada ? { storageUrl: portada.storageUrl || null, base64: portada.storageUrl ? null : portada.base64, width: portada.width, height: portada.height } : null,
           useDefaultPortada
         })
       })
-      const data = await res.json()
-      if (!res.ok || data.error) throw new Error(data.error || 'No se pudo generar el documento')
+      const data = await readApiResponse(res, 'No se pudo generar el documento')
       const bytes = atob(data.docxBase64)
       const arr = new Uint8Array(bytes.length)
       for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i)
